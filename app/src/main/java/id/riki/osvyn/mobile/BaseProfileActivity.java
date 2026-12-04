@@ -4,7 +4,11 @@ import android.Manifest;
 import android.annotation.SuppressLint;
 import android.app.Activity;
 import android.app.DownloadManager;
+import android.content.BroadcastReceiver;
+import android.content.ContentUris;
 import android.content.ContentValues;
+import android.content.IntentFilter;
+import android.database.Cursor;
 import android.content.Context;
 import android.content.Intent;
 import android.content.pm.PackageManager;
@@ -346,6 +350,7 @@ public abstract class BaseProfileActivity extends Activity {
             @Override
             public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
                 Uri u = request.getUrl();
+                if (tanganiPdf(view, u)) return true;
                 String scheme = u.getScheme() == null ? "" : u.getScheme();
                 if (scheme.equals("http") || scheme.equals("https")) return false;
                 try {
@@ -391,9 +396,17 @@ public abstract class BaseProfileActivity extends Activity {
             public void onPageFinished(WebView view, String url) {
                 hideProgress();
                 CookieManager.getInstance().flush();
+                // The download bridge runs on every page (1.7.1): PDF
+                // and blob downloads live on ordinary websites too,
+                // not only muse.ai. The script is idempotent.
+                view.evaluateJavascript(BRIDGE_JS, null);
                 if (url != null && url.contains("muse.ai")) {
-                    view.evaluateJavascript(BRIDGE_JS, null);
-                    view.evaluateJavascript(WATCH_JS, null);
+                    // Master switch (1.7.7): while the watcher is off
+                    // in the Hub, the watcher script is never injected,
+                    // so no observer or scan ever starts in this page.
+                    if (HubState.watchEnabled(BaseProfileActivity.this)) {
+                        view.evaluateJavascript(WATCH_JS, null);
+                    }
                     view.evaluateJavascript(CALL_JS, null);
                     applyWatcherSuspend();
                 }
@@ -485,9 +498,15 @@ public abstract class BaseProfileActivity extends Activity {
                 popup.setWebViewClient(new WebViewClient() {
                     @Override
                     public void onPageFinished(WebView v, String url) {
-                        if (url != null && url.contains("muse.ai")) {
-                            v.evaluateJavascript(BRIDGE_JS, null);
-                        }
+                        // Every page (1.7.1), same reason as the main
+                        // view: downloads live outside muse.ai too.
+                        v.evaluateJavascript(BRIDGE_JS, null);
+                    }
+
+                    @Override
+                    public boolean shouldOverrideUrlLoading(WebView v,
+                                                            WebResourceRequest request) {
+                        return tanganiPdf(v, request.getUrl());
                     }
 
                     @Override
@@ -556,6 +575,28 @@ public abstract class BaseProfileActivity extends Activity {
                         mimeType, contentLength);
             }
         });
+
+        // PDF opening (1.7.1): when a download that began as a PDF
+        // navigation finishes, open the file in the phone's viewer.
+        pdfSelesai = new BroadcastReceiver() {
+            @Override
+            public void onReceive(Context ctx, Intent intent) {
+                long id = intent.getLongExtra(DownloadManager.EXTRA_DOWNLOAD_ID, -1);
+                if (!pdfBukaIds.remove(id)) return;
+                DownloadManager dm = (DownloadManager) getSystemService(Context.DOWNLOAD_SERVICE);
+                if (dm == null) return;
+                try (Cursor c = dm.query(new DownloadManager.Query().setFilterById(id))) {
+                    if (c != null && c.moveToFirst()) {
+                        int ti = c.getColumnIndex(DownloadManager.COLUMN_TITLE);
+                        if (ti >= 0 && c.getString(ti) != null) {
+                            bukaPdfTersimpan(c.getString(ti));
+                        }
+                    }
+                } catch (Exception ignored) {
+                }
+            }
+        };
+        registerReceiver(pdfSelesai, new IntentFilter(DownloadManager.ACTION_DOWNLOAD_COMPLETE));
 
         setContentView(root);
     }
@@ -700,12 +741,27 @@ public abstract class BaseProfileActivity extends Activity {
             if (sb == null || meta == null) return;
             try {
                 byte[] bytes = Base64.decode(sb.toString(), Base64.DEFAULT);
+                if (izinGaleriKurang(meta[1])) {
+                    // Hold this media save and ask for the Gallery
+                    // permission first; the result handler completes
+                    // it either way.
+                    galeriTertundaMeta = meta;
+                    galeriTertundaBytes = bytes;
+                    runOnUiThread(() -> requestPermissions(
+                            new String[]{android.Manifest.permission.WRITE_EXTERNAL_STORAGE},
+                            KODE_IZIN_GALERI));
+                    toastOnUi("Izin galeri diperlukan supaya foto masuk Galeri");
+                    return;
+                }
                 String where = saveDownload(meta[0], meta[1], bytes);
                 // Download history (1.5.0): the Hub lists what came
                 // down through the app and reopens it from there.
                 HubState.addDownload(BaseProfileActivity.this, meta[0], meta[1],
                         bytes.length, myProfileName);
                 toastOnUi("Saved to " + where);
+                // PDFs open themselves (1.7.1): saving silently was
+                // the "cannot open the PDF" complaint.
+                if ("application/pdf".equals(meta[1])) bukaPdfTersimpan(meta[0]);
             } catch (Exception e) {
                 toastOnUi("Download failed: " + e.getClass().getSimpleName());
             }
@@ -849,13 +905,16 @@ public abstract class BaseProfileActivity extends Activity {
               var obs = null;
               var titleObs = null;
               var timer = null;
-              // Eco mode (1.5.0): the Hub switch stretches the periodic
-              // scan from 15 s to 60 s. The observer path stays as is,
-              // so a visible change is still noticed quickly; what gets
-              // rarer is the blind re-scan, which is the battery cost.
-              var scanMs = 15000;
+              // Periodic scan (1.7.7): the default blind re-scan is
+              // 60 s for every mode (it was 15 s, with eco mode the
+              // opt-in way to reach 60 s). The observer path stays as
+              // is, so a visible change is still noticed quickly; what
+              // got rarer is the blind re-scan, which is the battery
+              // and RAM cost. __osvynSetEco stays as a callable no-op
+              // so the native side can keep calling it harmlessly.
+              var scanMs = 60000;
               window.__osvynSetEco = function (v) {
-                scanMs = v ? 60000 : 15000;
+                scanMs = 60000;
                 if (timer !== null) {
                   clearInterval(timer);
                   timer = setInterval(scan, scanMs);
@@ -924,9 +983,79 @@ public abstract class BaseProfileActivity extends Activity {
         return n.isEmpty() ? "unduhan" : n;
     }
 
+    // Galeri (Master's order, 3 Dec 2026 17.21): a photo or video
+    // downloaded inside the app must land in the phone Gallery
+    // (the Android media collections), never only in app storage.
+    // On Android 9 the public-folder write needs the storage
+    // permission; a media save that arrives without it is held
+    // here while the grant is asked, then completed by
+    // onRequestPermissionsResult.
+    private static final int KODE_IZIN_GALERI = 4711;
+    private String[] galeriTertundaMeta;
+    private byte[] galeriTertundaBytes;
+
+    private boolean mediaGaleri(String mime) {
+        return mime != null && (mime.startsWith("image/") || mime.startsWith("video/"));
+    }
+
+    private boolean izinGaleriKurang(String mime) {
+        return mediaGaleri(mime)
+                && Build.VERSION.SDK_INT < Build.VERSION_CODES.Q
+                && checkSelfPermission(android.Manifest.permission.WRITE_EXTERNAL_STORAGE)
+                        != android.content.pm.PackageManager.PERMISSION_GRANTED;
+    }
+
+    /** Completes a media save held for the Gallery permission.
+     *  Granted: saveDownload takes the public Gallery path.
+     *  Declined: it falls back to the app folder, so the download
+     *  itself never dies. Called from the existing permission
+     *  result handler below. */
+    private void selesaikanGaleriTertunda(boolean diberi) {
+        final String[] meta = galeriTertundaMeta;
+        final byte[] bytes = galeriTertundaBytes;
+        galeriTertundaMeta = null;
+        galeriTertundaBytes = null;
+        if (meta == null || bytes == null) return;
+        new Thread(() -> {
+            try {
+                String where = saveDownload(meta[0], meta[1], bytes);
+                HubState.addDownload(BaseProfileActivity.this, meta[0], meta[1],
+                        bytes.length, myProfileName);
+                toastOnUi(diberi ? "Saved to " + where
+                        : "Izin galeri ditolak; tersimpan di folder aplikasi: " + where);
+                if ("application/pdf".equals(meta[1])) bukaPdfTersimpan(meta[0]);
+            } catch (Exception e) {
+                toastOnUi("Download failed: " + e.getClass().getSimpleName());
+            }
+        }).start();
+    }
+
     private String saveDownload(String name, String mime, byte[] bytes) throws Exception {
         String type = (mime == null || mime.isEmpty()) ? "application/octet-stream" : mime;
+        boolean foto = type.startsWith("image/");
+        boolean video = type.startsWith("video/");
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            if (foto || video) {
+                Uri koleksi = foto
+                        ? MediaStore.Images.Media.EXTERNAL_CONTENT_URI
+                        : MediaStore.Video.Media.EXTERNAL_CONTENT_URI;
+                String rel = foto ? "Pictures/Osvyn" : "Movies/Osvyn";
+                ContentValues cv = new ContentValues();
+                cv.put(MediaStore.MediaColumns.DISPLAY_NAME, name);
+                cv.put(MediaStore.MediaColumns.MIME_TYPE, type);
+                cv.put(MediaStore.MediaColumns.RELATIVE_PATH, rel);
+                cv.put(MediaStore.MediaColumns.IS_PENDING, 1);
+                Uri uri = getContentResolver().insert(koleksi, cv);
+                if (uri == null) throw new IllegalStateException("MediaStore insert failed");
+                try (OutputStream out = getContentResolver().openOutputStream(uri)) {
+                    if (out == null) throw new IllegalStateException("No output stream");
+                    out.write(bytes);
+                }
+                cv.clear();
+                cv.put(MediaStore.MediaColumns.IS_PENDING, 0);
+                getContentResolver().update(uri, cv, null, null);
+                return "Galeri " + rel + "/" + name;
+            }
             ContentValues cv = new ContentValues();
             cv.put(MediaStore.Downloads.DISPLAY_NAME, name);
             cv.put(MediaStore.Downloads.MIME_TYPE, type);
@@ -945,6 +1074,25 @@ public abstract class BaseProfileActivity extends Activity {
             getContentResolver().update(uri, cv, null, null);
             return HubState.dlFolderLabel(this) + "/" + name;
         }
+        if ((foto || video) && !izinGaleriKurang(type)) {
+            // Android 9 and below, permission granted: write to the
+            // public Pictures/Movies folder and scan it, so the
+            // photo appears in the Gallery at once instead of
+            // sitting in the app-only folder below.
+            File publik = Environment.getExternalStoragePublicDirectory(
+                    foto ? Environment.DIRECTORY_PICTURES : Environment.DIRECTORY_MOVIES);
+            File dir = new File(publik, "Osvyn");
+            if (!dir.exists() && !dir.mkdirs()) {
+                throw new IllegalStateException("No gallery dir");
+            }
+            File f = new File(dir, name);
+            try (FileOutputStream out = new FileOutputStream(f)) {
+                out.write(bytes);
+            }
+            android.media.MediaScannerConnection.scanFile(this,
+                    new String[]{f.getAbsolutePath()}, new String[]{type}, null);
+            return "Galeri " + (foto ? "Pictures" : "Movies") + "/Osvyn/" + name;
+        }
         File dir = getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS);
         if (dir == null) throw new IllegalStateException("No download dir");
         File f = new File(dir, name);
@@ -954,13 +1102,18 @@ public abstract class BaseProfileActivity extends Activity {
         return f.getAbsolutePath();
     }
 
+    // PDF opening (1.7.1): DownloadManager ids whose finished file
+    // should open itself in the phone's viewer, plus their listener.
+    private final java.util.Set<Long> pdfBukaIds = new java.util.HashSet<>();
+    private BroadcastReceiver pdfSelesai;
+
     /**
      * Shared download handling for the main view and popup windows
      * (1.7.0: extracted so popup downloads stop going nowhere).
      * Blob URLs go through the injected bridge; anything else goes to
      * the DownloadManager, landing in the folder picked in the Hub.
      */
-    private void handleDownload(WebView src, String url, String userAgent,
+    private long handleDownload(WebView src, String url, String userAgent,
                                 String contentDisposition, String mimeType,
                                 long contentLength) {
         String name = URLUtil.guessFileName(url, contentDisposition, mimeType);
@@ -972,7 +1125,7 @@ public abstract class BaseProfileActivity extends Activity {
                     + url.replace("'", "") + "','" + name.replace("'", "") + "')";
             src.evaluateJavascript(js, null);
             Toast.makeText(this, "Downloading " + name, Toast.LENGTH_SHORT).show();
-            return;
+            return -1;
         }
         try {
             DownloadManager.Request req = new DownloadManager.Request(Uri.parse(url));
@@ -984,12 +1137,101 @@ public abstract class BaseProfileActivity extends Activity {
             req.setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED);
             setDlDestination(req, name);
             DownloadManager dm = (DownloadManager) getSystemService(Context.DOWNLOAD_SERVICE);
-            if (dm != null) dm.enqueue(req);
+            long idBaru = dm == null ? -1 : dm.enqueue(req);
             Toast.makeText(this, "Downloading " + name, Toast.LENGTH_SHORT).show();
+            return idBaru;
         } catch (Exception e) {
             Toast.makeText(this,
                     "Download failed: " + e.getClass().getSimpleName(), Toast.LENGTH_LONG).show();
+            return -1;
         }
+    }
+
+    // ---------- PDF opening (1.7.1) ----------
+    //
+    // Before 1.7.1 a PDF tap could die three silent deaths: a direct
+    // .pdf navigation was handed to the WebView, which cannot render
+    // PDFs and showed a blank page; a data:application/pdf link (the
+    // Osvyn website's book sample is one) was thrown at ACTION_VIEW,
+    // which no app can open, and the failure was swallowed; popup
+    // windows had no navigation handling at all. Now every PDF is
+    // saved through the normal download machinery and then opened
+    // in the phone's own viewer.
+
+    /** True when this navigation is a PDF the WebView cannot show. */
+    private boolean tanganiPdf(WebView src, Uri u) {
+        if (u == null) return false;
+        String s = u.toString();
+        if (s.startsWith("data:application/pdf") && s.contains(";base64,")) {
+            simpanPdfDataUri(s);
+            return true;
+        }
+        String path = u.getPath();
+        if (path != null && path.toLowerCase().endsWith(".pdf")
+                && ("http".equals(u.getScheme()) || "https".equals(u.getScheme()))) {
+            long id = handleDownload(src, s,
+                    src.getSettings().getUserAgentString(), null,
+                    "application/pdf", -1);
+            if (id >= 0) pdfBukaIds.add(id);
+            return true;
+        }
+        return false;
+    }
+
+    /** A data: PDF carries its bytes in the URL: decode, save, open. */
+    private void simpanPdfDataUri(String s) {
+        int koma = s.indexOf(',');
+        if (koma < 0) return;
+        String b64 = s.substring(koma + 1);
+        Toast.makeText(this, "Downloading dokumen.pdf", Toast.LENGTH_SHORT).show();
+        new Thread(() -> {
+            try {
+                byte[] bytes = Base64.decode(b64, Base64.DEFAULT);
+                String where = saveDownload("dokumen.pdf", "application/pdf", bytes);
+                HubState.addDownload(BaseProfileActivity.this, "dokumen.pdf",
+                        "application/pdf", bytes.length, myProfileName);
+                toastOnUi("Saved to " + where);
+                bukaPdfTersimpan("dokumen.pdf");
+            } catch (Exception e) {
+                toastOnUi("Download failed: " + e.getClass().getSimpleName());
+            }
+        }).start();
+    }
+
+    /** Open a saved PDF in the phone's viewer (the Hub's openDownload
+     *  pattern, mirrored for profile screens). */
+    private void bukaPdfTersimpan(String name) {
+        runOnUiThread(() -> {
+            try {
+                Uri uri = null;
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                    try (Cursor c = getContentResolver().query(
+                            MediaStore.Downloads.EXTERNAL_CONTENT_URI,
+                            new String[]{MediaStore.Downloads._ID},
+                            MediaStore.Downloads.DISPLAY_NAME + "=?",
+                            new String[]{name}, null)) {
+                        if (c != null && c.moveToFirst()) {
+                            uri = ContentUris.withAppendedId(
+                                    MediaStore.Downloads.EXTERNAL_CONTENT_URI, c.getLong(0));
+                        }
+                    }
+                }
+                if (uri == null) {
+                    File dir = getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS);
+                    File f = dir == null ? null : new File(dir, name);
+                    if (f != null && f.exists()) uri = Uri.fromFile(f);
+                }
+                if (uri == null) return;
+                Intent i = new Intent(Intent.ACTION_VIEW);
+                i.setDataAndType(uri, "application/pdf");
+                i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION
+                        | Intent.FLAG_ACTIVITY_NEW_TASK);
+                startActivity(i);
+            } catch (Exception e) {
+                Toast.makeText(BaseProfileActivity.this,
+                        "PDF saved, but no viewer could open it", Toast.LENGTH_LONG).show();
+            }
+        });
     }
 
     /** Maps the Hub's chosen download folder to a DownloadManager destination. */
@@ -1208,6 +1450,26 @@ public abstract class BaseProfileActivity extends Activity {
               var klikAsli = HTMLAnchorElement.prototype.click;
               function tangani(a, programatis) {
                 var href = a.getAttribute('href') || '';
+                // PDF data URIs (1.7.1): the bytes ride in the href
+                // itself (the Osvyn site's book sample is one). Hand
+                // them to the same chunk bridge as blobs, typed as
+                // PDF, so the native side saves and opens the file.
+                if (href.indexOf('data:application/pdf') === 0 && href.indexOf(';base64,') > 0) {
+                  var koma = href.indexOf(',');
+                  var b64 = href.slice(koma + 1);
+                  var namaPdf = (a.getAttribute('download') || a.download || '') || 'dokumen.pdf';
+                  try {
+                    var idp = 'dl' + (++seq) + '_' + Date.now();
+                    var CHp = 200000;
+                    var totalp = Math.max(1, Math.ceil(b64.length / CHp));
+                    window.OsvynBridge.beginBlob(idp, namaPdf, 'application/pdf', totalp);
+                    for (var j = 0; j < totalp; j++) {
+                      window.OsvynBridge.blobChunk(idp, j, b64.substring(j * CHp, (j + 1) * CHp));
+                    }
+                    window.OsvynBridge.endBlob(idp);
+                  } catch (e) { console.warn('osvyn pdf fail:', e); }
+                  return true;
+                }
                 if (href.indexOf('blob:') !== 0) return false;
                 var mau = programatis || a.hasAttribute('download') || (a.download || '') !== '' || !document.contains(a);
                 if (!mau) return false;
@@ -1242,9 +1504,14 @@ public abstract class BaseProfileActivity extends Activity {
      *  anyway), live while backgrounded. See WATCH_JS (1.4.3). */
     private void applyWatcherSuspend() {
         if (webView == null) return;
+        // Master switch (1.7.7): a watcher already running in this
+        // page is suspended for real (observers disconnected, scan
+        // timer cleared by the script itself) while the Hub switch
+        // is off, not only while the profile is on screen.
+        boolean suspended = !HubState.watchEnabled(this) || inForeground || callFrozen;
         webView.evaluateJavascript(
                 "window.__osvynSetWatcherSuspended && window.__osvynSetWatcherSuspended("
-                        + ((inForeground || callFrozen) ? "true" : "false") + ")", null);
+                        + (suspended ? "true" : "false") + ")", null);
         applyEco();
     }
 
@@ -1315,6 +1582,12 @@ public abstract class BaseProfileActivity extends Activity {
     public void onRequestPermissionsResult(int requestCode, String[] permissions,
                                            int[] grantResults) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults);
+        if (requestCode == KODE_IZIN_GALERI) {
+            boolean diberi = grantResults.length > 0
+                    && grantResults[0] == PackageManager.PERMISSION_GRANTED;
+            selesaikanGaleriTertunda(diberi);
+            return;
+        }
         if (requestCode != MEDIA_PERMISSION_REQUEST || pendingMediaRequest == null) return;
         PermissionRequest req = pendingMediaRequest;
         pendingMediaRequest = null;
@@ -1487,6 +1760,13 @@ public abstract class BaseProfileActivity extends Activity {
 
     @Override
     protected void onDestroy() {
+        if (pdfSelesai != null) {
+            try {
+                unregisterReceiver(pdfSelesai);
+            } catch (Exception ignored) {
+            }
+            pdfSelesai = null;
+        }
         handler.removeCallbacks(sleepRunnable);
         handler.removeCallbacks(callCheckRunnable);
         // If this profile owned the call marker, its call is over.

@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Jembatan HP (1.7.6): HTTP jernih hanya ke alamat Tailscale
+     PC Master untuk Bridge API lokal. Semua host lain tetap
+     wajib HTTPS. -->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="false" />
+    <domain-config cleartextTrafficPermitted="true">
+        <domain includeSubdomains="false">100.124.140.51</domain>
+    </domain-config>
+</network-security-config>

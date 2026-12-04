@@ -25,6 +25,9 @@ import java.util.List;
 public class WatchService extends Service {
 
     public static void start(Context ctx) {
+        // Master switch (1.7.7): while the watcher is switched off
+        // in the Hub, the service is never started at all.
+        if (!HubState.watchEnabled(ctx)) return;
         Intent i = new Intent(ctx, WatchService.class);
         try {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
@@ -46,6 +49,10 @@ public class WatchService extends Service {
     // the switch is turned off. If the service dies, the marker goes
     // stale and everyone unfreezes on their own within seconds.
     private final Handler freezeHandler = new Handler(Looper.getMainLooper());
+    // Self-stop (1.7.7): consecutive ticks that saw no live profile
+    // process at all. Three ticks (about 15 s) of grace so a profile
+    // that is just launching never trips the stop.
+    private int emptyTicks = 0;
     private final Runnable freezeTick = new Runnable() {
         @Override public void run() {
             try {
@@ -56,15 +63,61 @@ public class WatchService extends Service {
                 }
             } catch (Exception ignored) {
             }
+            // Self-stop (1.7.7): nothing is being watched when no
+            // profile process is alive; the service's only jobs are
+            // watching profiles and holding the manual freeze for
+            // them, so it stops itself and the next profile open
+            // starts it again. The manual freeze marker is left to
+            // go stale the same way it does when the service dies,
+            // which unfreezes nothing because no profile is alive.
+            try {
+                if (countProfileProcesses() == 0) {
+                    emptyTicks++;
+                    if (emptyTicks >= 3) {
+                        stopForeground(true);
+                        stopSelf();
+                        return;
+                    }
+                } else {
+                    emptyTicks = 0;
+                }
+            } catch (Exception ignored) {
+            }
             freezeHandler.postDelayed(this, 5000);
         }
     };
+
+    /** Live profile processes of this app (":profile<slot>"). Our
+     *  own processes are always visible to us. */
+    private int countProfileProcesses() {
+        try {
+            android.app.ActivityManager am = (android.app.ActivityManager)
+                    getSystemService(Context.ACTIVITY_SERVICE);
+            if (am == null) return -1;
+            String prefix = getPackageName() + ":profile";
+            int n = 0;
+            for (android.app.ActivityManager.RunningAppProcessInfo p
+                    : am.getRunningAppProcesses()) {
+                if (p.processName != null && p.processName.startsWith(prefix)) n++;
+            }
+            return n;
+        } catch (Exception e) {
+            return -1;
+        }
+    }
 
     @Override
     public void onCreate() {
         super.onCreate();
         Notify.ensureChannels(this);
         startForeground(Notify.WATCHER_ID, buildNotification());
+        // Master switch (1.7.7): a sticky restart must not resurrect
+        // the watcher while it is switched off.
+        if (!HubState.watchEnabled(this)) {
+            stopForeground(true);
+            stopSelf();
+            return;
+        }
         freezeHandler.postDelayed(freezeTick, 5000);
     }
 

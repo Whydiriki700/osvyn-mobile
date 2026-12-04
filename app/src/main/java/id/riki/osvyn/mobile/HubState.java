@@ -109,7 +109,7 @@ public final class HubState {
 
     static int totalUnread(Context ctx) {
         int total = 0;
-        for (int s = 1; s <= ProfileStore.MAX_PROFILES; s++) total += unread(ctx, s);
+        for (ProfileStore.Profile p : ProfileStore.load(ctx)) total += unread(ctx, p.slot);
         return total;
     }
 
@@ -156,6 +156,22 @@ public final class HubState {
 
     static boolean eco(Context ctx) {
         return getBool(ctx, "eco.enabled");
+    }
+
+    // ---------- message watcher master switch (1.7.7) ----------
+    // Default ON (absence of the key means on, so an upgrade keeps
+    // the behavior every existing install already has). Off stops
+    // the watcher for real: WatchService is stopped and never
+    // started, and profile pages never inject the watcher script.
+    // The value lives in this shared file, so it persists across
+    // app restarts and every process reads the same fact.
+
+    static boolean watchEnabled(Context ctx) {
+        return !"0".equals(get(ctx, "watch.enabled", "1"));
+    }
+
+    static void setWatchEnabled(Context ctx, boolean on) {
+        set(ctx, "watch.enabled", on ? "1" : "0");
     }
 
     static boolean manualFreeze(Context ctx) {

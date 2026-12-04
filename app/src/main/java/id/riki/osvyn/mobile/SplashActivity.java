@@ -22,7 +22,7 @@ import android.widget.TextView;
 
 /**
  * Opening splash, a faithful port of the desktop splash.html:
- * white screen, "Osvyn" wordmark in Poppins Bold with the cyan dot,
+ * white screen, the official Osvyn wordmark image with its cyan dot,
  * entering with a scale/translate fade (cubic-bezier(.22,.8,.3,1)).
  * Tap to skip. On mobile the hold is shorter than the desktop 6 s.
  */
@@ -45,29 +45,9 @@ public class SplashActivity extends Activity {
         FrameLayout root = new FrameLayout(this);
         root.setBackgroundColor(0xFFFFFFFF);
 
-        LinearLayout word = new LinearLayout(this);
-        word.setOrientation(LinearLayout.HORIZONTAL);
-        word.setGravity(Gravity.CENTER | Gravity.BOTTOM);
-
-        TextView name = new TextView(this);
-        name.setText("Osvyn");
-        name.setTypeface(Fonts.bold(this));
-        name.setTextSize(64);
-        name.setTextColor(0xFF101014);
-        name.setLetterSpacing(-0.02f);
-        word.addView(name);
-
-        TextView dot = new TextView(this);
-        int d = (int) (13 * getResources().getDisplayMetrics().density + 0.5f);
-        LinearLayout.LayoutParams dlp = new LinearLayout.LayoutParams(d, d);
-        dlp.leftMargin = (int) (5 * getResources().getDisplayMetrics().density + 0.5f);
-        dlp.bottomMargin = (int) (11 * getResources().getDisplayMetrics().density + 0.5f);
-        dot.setLayoutParams(dlp);
-        android.graphics.drawable.GradientDrawable circle = new android.graphics.drawable.GradientDrawable();
-        circle.setShape(android.graphics.drawable.GradientDrawable.OVAL);
-        circle.setColor(0xFF15B3DA);
-        dot.setBackground(circle);
-        word.addView(dot);
+        // Official wordmark image (1.7.1): the logo is the brand
+        // artwork itself, not text set in the UI font.
+        android.widget.ImageView word = Ui.wordmark(this, 64);
 
         LinearLayout colSplash = new LinearLayout(this);
         colSplash.setOrientation(LinearLayout.VERTICAL);

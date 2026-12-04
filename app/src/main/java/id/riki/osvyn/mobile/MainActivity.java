@@ -25,6 +25,7 @@ import android.view.ViewGroup;
 import android.view.animation.PathInterpolator;
 import android.widget.Button;
 import android.widget.EditText;
+import android.widget.ImageView;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
@@ -67,11 +68,11 @@ public class MainActivity extends Activity {
     private boolean darkTheme = false;
 
     /** Dark Hub theme (1.5.0): follows the phone's night mode. Only
-     *  the app chrome changes; Muse pages keep the site's own look. */
+     *  the app chrome changes; Muse pages keep the site's own look.
+     *  1.8.0: the Settings theme choice (BridgeState) wins when set;
+     *  the default still follows the phone, as before. */
     private void applyTheme() {
-        int night = getResources().getConfiguration().uiMode
-                & android.content.res.Configuration.UI_MODE_NIGHT_MASK;
-        darkTheme = night == android.content.res.Configuration.UI_MODE_NIGHT_YES;
+        darkTheme = Ui.darkAktif(this);
         if (!darkTheme) return;
         INK = 0xFFF4F4F6;
         INK2 = 0xFFC9CCD4;
@@ -89,7 +90,22 @@ public class MainActivity extends Activity {
     }
 
     private LinearLayout listBox;
+    private LinearLayout allBox;
+    private android.widget.EditText cariProfil;
+    private String kunciCari = "";
     private LinearLayout statsRow;
+    // Simple deck (1.7.5, Master's order): the Hub home shows only the
+    // main profiles in a fixed-height section, pinned first, then most
+    // recently opened. Every other profile lives behind the "See all
+    // profiles" button, in a panel carrying the full list. The section
+    // height is NOT a hand-computed constant: refresh() measures the
+    // first rendered card on the device and locks the section to
+    // MAIN_DECK_MAX measured slots, so the third card is never clipped
+    // at any screen size or system font scale (a fixed 393dp constant
+    // clipped it on Master's phone, 2 Dec 2026).
+    private static final int MAIN_DECK_MAX = 3;
+    private android.app.Dialog allDialog;
+    private LinearLayout allListBox;
     private List<ProfileStore.Profile> profiles = new ArrayList<>();
     private boolean shiftShowing = false;
     // 1.5.0 Hub live state: settings controls + update banner + a 3 s
@@ -104,13 +120,22 @@ public class MainActivity extends Activity {
     private Button quietSetBtn;
     private TextView ecoDesc;
     private Button ecoBtn;
+    private TextView watchDesc;
+    private Button watchBtn;
     private TextView lockDesc;
     private Button lockBtn;
     private Button lockPinBtn;
     private TextView dlDesc;
     private Button dlFolderBtn;
+    // Jembatan HP (1.7.6, edisi Master): status + kolom pasangan.
+    private TextView jbStatus;
+    private android.widget.EditText jbAlamat;
+    private android.widget.EditText jbToken;
+    private android.widget.EditText jbKode;
     private static final int REQ_EXPORT = 8001;
     private static final int REQ_IMPORT = 8002;
+    private static final int REQ_PHOTO = 8003;
+    private String fotoUntukId = "";
     private final Runnable hubTick = new Runnable() {
         @Override public void run() {
             String sig = hubSignature();
@@ -127,12 +152,20 @@ public class MainActivity extends Activity {
                 + "|" + HubState.manualFreeze(this) + "|" + HubState.quietEnabled(this)
                 + "|" + HubState.eco(this) + "|" + HubState.lockEnabled(this)
                 + "|" + HubState.latestVersion(this)
-                + "|" + HubState.dlFolder(this) + "|" + sleepSignature();
+                + "|" + HubState.dlFolder(this) + "|" + sleepSignature()
+                + "|" + deckSignature();
+    }
+    private String deckSignature() {
+        StringBuilder sb = new StringBuilder();
+        for (ProfileStore.Profile p : ProfileStore.load(this)) {
+            sb.append(p.slot).append(p.pinned ? 'P' : '-').append(p.opened).append(';');
+        }
+        return sb.toString();
     }
     private String sleepSignature() {
         StringBuilder sb = new StringBuilder();
-        for (int s = 1; s <= ProfileStore.MAX_PROFILES; s++) {
-            sb.append(HubState.isSleeping(this, s) ? '1' : '0');
+        for (ProfileStore.Profile p : ProfileStore.load(this)) {
+            sb.append(HubState.isSleeping(this, p.slot) ? '1' : '0');
         }
         return sb.toString();
     }
@@ -152,6 +185,162 @@ public class MainActivity extends Activity {
         g.setCornerRadius(dp(radiusDp));
         if (strokeColor != 0) g.setStroke(dp(1), strokeColor);
         return g;
+    }
+
+    // ===== Jembatan HP (1.7.6): seksi pasangan khusus edisi Master.
+    // Edisi User tidak menggambar seksi ini sama sekali, dan semua
+    // komponen jembatan menolak bekerja di luar edisi Master.
+    private android.widget.EditText jbKolom(String petunjuk, String isi) {
+        android.widget.EditText e = new android.widget.EditText(this);
+        e.setHint(petunjuk);
+        e.setText(isi);
+        e.setTextSize(12.5f);
+        e.setSingleLine(true);
+        e.setTextColor(INK);
+        e.setHintTextColor(INK3);
+        e.setBackground(round(PANEL, 10, GARIS));
+        e.setPadding(dp(10), dp(8), dp(10), dp(8));
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        lp.topMargin = dp(6);
+        e.setLayoutParams(lp);
+        return e;
+    }
+
+    private Button jbTombol(String teks) {
+        Button b = new Button(this);
+        b.setText(teks);
+        b.setTextSize(12.5f);
+        b.setTypeface(Fonts.semibold(this));
+        b.setTextColor(Color.WHITE);
+        b.setBackground(Ui.press(BLUE, BLUE_DARK, dp(10), 0));
+        b.setPadding(dp(12), dp(9), dp(12), dp(9));
+        b.setAllCaps(false);
+        return b;
+    }
+
+    private void jbSegarStatus() {
+        if (jbStatus == null) return;
+        boolean pasang = JembatanKlien.terpasang(this);
+        boolean jalan = LayananJembatan.sedangJalan(this);
+        jbStatus.setText(pasang
+                ? "Status: terpasang ke Hub" + (jalan ? ", layanan jembatan JALAN (terlihat di bilah notifikasi)." : ", layanan berhenti.")
+                : "Status: belum terpasang. Buat kode pasangan di Hub (Another Technologies > Perangkat Pasangan), lalu masukkan di sini.");
+    }
+
+    private void bangunSeksiJembatan(LinearLayout root) {
+        if (!JembatanKlien.edisiMaster()) return;
+        LinearLayout kartu = new LinearLayout(this);
+        kartu.setOrientation(LinearLayout.VERTICAL);
+        kartu.setBackground(round(PANEL, 16, GARIS));
+        kartu.setPadding(dp(16), dp(14), dp(16), dp(14));
+        LinearLayout.LayoutParams klp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        klp.topMargin = dp(12);
+        kartu.setLayoutParams(klp);
+        root.addView(kartu);
+
+        kartu.addView(tv("Jembatan HP (Master)", 15, INK, Fonts.bold(this)));
+        jbStatus = tv("", 12, INK3, null);
+        LinearLayout.LayoutParams slp2 = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        slp2.topMargin = dp(4);
+        jbStatus.setLayoutParams(slp2);
+        kartu.addView(jbStatus);
+
+        android.content.SharedPreferences pr = JembatanKlien.pref(this);
+        jbAlamat = jbKolom("Alamat Bridge (Tailscale PC)", JembatanKlien.alamat(this));
+        kartu.addView(jbAlamat);
+        jbToken = jbKolom("Token Bridge", pr.getString("token_bridge", ""));
+        kartu.addView(jbToken);
+        jbKode = jbKolom("Kode pasangan dari Hub (6 digit)", "");
+        kartu.addView(jbKode);
+
+        LinearLayout baris = new LinearLayout(this);
+        baris.setOrientation(LinearLayout.HORIZONTAL);
+        LinearLayout.LayoutParams blp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        blp.topMargin = dp(10);
+        baris.setLayoutParams(blp);
+        kartu.addView(baris);
+        Button bPasang = jbTombol("Pasang");
+        bPasang.setOnClickListener(v -> {
+            pr.edit()
+                    .putString("alamat", jbAlamat.getText().toString().trim())
+                    .putString("token_bridge", jbToken.getText().toString().trim())
+                    .apply();
+            final String kode = jbKode.getText().toString().trim();
+            jbStatus.setText("Memasangkan...");
+            new Thread(() -> {
+                // Pesan gagal terpisah sebab (1.7.7): token, kode,
+                // kedaluwarsa, dan jangkauan masing-masing bunyinya
+                // sendiri, supaya Master tahu persis yang salah.
+                int hasil = JembatanKlien.pasangRinci(this, kode,
+                        android.os.Build.MODEL == null ? "HP Master" : android.os.Build.MODEL);
+                runOnUiThread(() -> {
+                    if (hasil == JembatanKlien.PASANG_OK) {
+                        LayananJembatan.mulai(this);
+                        android.widget.Toast.makeText(this, "Terpasang. Layanan jembatan dimulai.", android.widget.Toast.LENGTH_LONG).show();
+                    } else if (hasil == JembatanKlien.PASANG_TOKEN_KOSONG) {
+                        android.widget.Toast.makeText(this, "Token Bridge masih kosong. Salin token dari kartu Perangkat Pasangan di Hub, tempel di kolom Token Bridge.", android.widget.Toast.LENGTH_LONG).show();
+                    } else if (hasil == JembatanKlien.PASANG_TOKEN_SALAH) {
+                        android.widget.Toast.makeText(this, "Token Bridge salah. Periksa lagi token yang disalin dari kartu Perangkat Pasangan di Hub.", android.widget.Toast.LENGTH_LONG).show();
+                    } else if (hasil == JembatanKlien.PASANG_KODE_SALAH) {
+                        android.widget.Toast.makeText(this, "Kode pasangan salah. Periksa lagi 6 digit yang tampil di Hub.", android.widget.Toast.LENGTH_LONG).show();
+                    } else if (hasil == JembatanKlien.PASANG_KODE_KEDALUWARSA) {
+                        android.widget.Toast.makeText(this, "Kode pasangan sudah kedaluwarsa. Buat kode baru di Hub (membuat kode baru membatalkan yang lama), lalu segera masukkan.", android.widget.Toast.LENGTH_LONG).show();
+                    } else if (hasil == JembatanKlien.PASANG_TAK_TERJANGKAU) {
+                        android.widget.Toast.makeText(this, "Bridge tidak terjangkau. Pastikan Osvyn Hub berjalan di PC dan Tailscale aktif di HP dan PC.", android.widget.Toast.LENGTH_LONG).show();
+                    } else {
+                        android.widget.Toast.makeText(this, "Pemasangan gagal. Coba lagi; bila berulang, periksa Hub di PC.", android.widget.Toast.LENGTH_LONG).show();
+                    }
+                    jbSegarStatus();
+                });
+            }, "jembatan-pasang").start();
+        });
+        baris.addView(bPasang);
+        Button bLayanan = jbTombol("Mulai/Hentikan layanan");
+        LinearLayout.LayoutParams bllp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        bllp.leftMargin = dp(8);
+        bLayanan.setLayoutParams(bllp);
+        bLayanan.setOnClickListener(v -> {
+            if (LayananJembatan.sedangJalan(this)) LayananJembatan.berhenti(this);
+            else LayananJembatan.mulai(this);
+            new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(this::jbSegarStatus, 600);
+        });
+        baris.addView(bLayanan);
+
+        LinearLayout baris2 = new LinearLayout(this);
+        baris2.setOrientation(LinearLayout.HORIZONTAL);
+        LinearLayout.LayoutParams b2lp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        b2lp.topMargin = dp(8);
+        baris2.setLayoutParams(b2lp);
+        kartu.addView(baris2);
+        Button bNotif = jbTombol("Izin akses notifikasi");
+        bNotif.setOnClickListener(v -> {
+            try {
+                startActivity(new android.content.Intent("android.settings.ACTION_NOTIFICATION_LISTENER_SETTINGS"));
+            } catch (Exception ignored) {
+            }
+        });
+        baris2.addView(bNotif);
+        Button bSms = jbTombol("Izin SMS");
+        LinearLayout.LayoutParams bslp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        bslp.leftMargin = dp(8);
+        bSms.setLayoutParams(bslp);
+        bSms.setOnClickListener(v -> {
+            if (android.os.Build.VERSION.SDK_INT >= 23) {
+                try {
+                    requestPermissions(new String[]{android.Manifest.permission.RECEIVE_SMS}, 7002);
+                } catch (Exception ignored) {
+                }
+            }
+        });
+        baris2.addView(bSms);
+        jbSegarStatus();
     }
 
     private TextView tv(String text, float sp, int color, Typeface tf) {
@@ -195,19 +384,31 @@ public class MainActivity extends Activity {
         LinearLayout brand = new LinearLayout(this);
         brand.setOrientation(LinearLayout.HORIZONTAL);
         brand.setGravity(Gravity.BOTTOM);
-        TextView word = tv("Osvyn", 21, INK, Fonts.bold(this));
-        word.setLetterSpacing(-0.02f);
-        brand.addView(word);
-        TextView dot = new TextView(this);
-        LinearLayout.LayoutParams dlp = new LinearLayout.LayoutParams(dp(7), dp(7));
-        dlp.leftMargin = dp(2);
-        dlp.bottomMargin = dp(5);
-        dot.setLayoutParams(dlp);
-        GradientDrawable dc = new GradientDrawable();
-        dc.setShape(GradientDrawable.OVAL);
-        dc.setColor(CYAN);
-        dot.setBackground(dc);
-        brand.addView(dot);
+        // Official wordmark image (1.7.1), not typeset text.
+        brand.addView(Ui.wordmark(this, 22));
+        // Telegram channel icon (Master, 2026-11-30): opens the Osvyn
+        // channel https://t.me/osvynofficial (NOT the bot; the bot link
+        // stays on the update banner where it already lives).
+        View tgSpacer = new View(this);
+        tgSpacer.setLayoutParams(new LinearLayout.LayoutParams(0, 1, 1f));
+        brand.addView(tgSpacer);
+        ImageView tg = new ImageView(this);
+        tg.setImageResource(R.drawable.ic_telegram);
+        tg.setContentDescription("Telegram");
+        int tgSize = dp(30);
+        tg.setLayoutParams(new LinearLayout.LayoutParams(tgSize, tgSize));
+        tg.setPadding(dp(2), dp(2), dp(2), dp(2));
+        tg.setBackground(Ui.press(0x00000000, 0x14000000, dp(15), 0));
+        tg.setClickable(true);
+        tg.setOnClickListener(v -> {
+            Ui.haptic(v);
+            try {
+                startActivity(new Intent(Intent.ACTION_VIEW,
+                        android.net.Uri.parse("https://t.me/osvynofficial")));
+            } catch (Exception ignored) {
+            }
+        });
+        brand.addView(tg);
         root.addView(brand);
         root.addView(tv("Multi-account manager for Muse", 12, INK3, null));
 
@@ -280,9 +481,40 @@ public class MainActivity extends Activity {
         section.setLayoutParams(seclp);
         root.addView(section);
 
+        // 1.8.0 profile directory (Master's pattern, 3 Dec 2026): a
+        // search field pinned above the sectioned BANGUN/TIDUR list.
+        // It filters both sections at once and never disappears, even
+        // when a search matches nothing.
+        cariProfil = new android.widget.EditText(this);
+        cariProfil.setHint("Cari profil...");
+        cariProfil.setHintTextColor(INK3);
+        cariProfil.setTextColor(INK);
+        cariProfil.setTextSize(14);
+        cariProfil.setTypeface(Fonts.regular(this));
+        cariProfil.setSingleLine(true);
+        cariProfil.setBackground(round(PANEL, 12, GARIS));
+        cariProfil.setPadding(dp(14), dp(11), dp(14), dp(11));
+        LinearLayout.LayoutParams carilp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        carilp.topMargin = dp(10);
+        cariProfil.setLayoutParams(carilp);
+        cariProfil.addTextChangedListener(new android.text.TextWatcher() {
+            @Override public void beforeTextChanged(CharSequence s, int a, int b, int c) { }
+            @Override public void onTextChanged(CharSequence s, int a, int b, int c) {
+                kunciCari = s == null ? "" : s.toString().trim().toLowerCase();
+                refresh();
+            }
+            @Override public void afterTextChanged(android.text.Editable s) { }
+        });
+        root.addView(cariProfil);
+
         listBox = new LinearLayout(this);
         listBox.setOrientation(LinearLayout.VERTICAL);
         root.addView(listBox);
+
+        allBox = new LinearLayout(this);
+        allBox.setOrientation(LinearLayout.VERTICAL);
+        root.addView(allBox);
 
         TextView note = tv("Profiles you leave alone park their renderer in the background, so the watcher still hears new messages and reopening is instant. Sleep on a profile card rests it fully: its page closes and it stops listening until you open it again. The watcher runs while the app has not been force stopped.", 12.5f, INK3, null);
         note.setLineSpacing(0, 1.35f);
@@ -375,10 +607,18 @@ public class MainActivity extends Activity {
         TextView[] d3 = new TextView[1];
         Button[] b3 = new Button[1];
         settingsCard.addView(settingRow("Eco mode",
-                "Stretches background message scans from 15 s to 60 s. Easier on the battery.",
+                "Background message scans run every 60 s. Easier on the battery.",
                 d3, b3, "Off", v -> toggleEco(), null, null, null));
         ecoDesc = d3[0];
         ecoBtn = b3[0];
+
+        TextView[] d3b = new TextView[1];
+        Button[] b3b = new Button[1];
+        settingsCard.addView(settingRow("Pengawas pesan",
+                "Watches opened profiles for new messages. Off stops the watcher completely.",
+                d3b, b3b, "On", v -> toggleWatch(), null, null, null));
+        watchDesc = d3b[0];
+        watchBtn = b3b[0];
 
         TextView[] d4 = new TextView[1];
         Button[] b4 = new Button[1];
@@ -416,7 +656,19 @@ public class MainActivity extends Activity {
             settingsCard.addView(div, di);
         }
 
-        TextView foot = tv("Osvyn Mobile 1.7.0 - max " + ProfileStore.MAX_PROFILES + " profiles", 11, INK3, null);
+        bangunSeksiJembatan(root);
+
+        // The footer reads the version actually installed (PackageInfo),
+        // never a hardcoded string: a typed label went stale at 1.7.2 and
+        // shipped inside later builds (Master's report, 2 Dec 2026).
+        String versiApp = "?";
+        try {
+            versiApp = getPackageManager().getPackageInfo(getPackageName(), 0).versionName;
+        } catch (Exception ignored) {
+        }
+        TextView foot = tv(ProfileStore.MAX_PROFILES <= 0
+                ? "Osvyn Mobile " + versiApp + " - unlimited profiles"
+                : "Osvyn Mobile " + versiApp + " - max " + ProfileStore.MAX_PROFILES + " profiles", 11, INK3, null);
         foot.setGravity(Gravity.CENTER);
         LinearLayout.LayoutParams flp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
@@ -434,7 +686,15 @@ public class MainActivity extends Activity {
                     .start();
         }
 
-        setContentView(scroll);
+        // 1.8.0: the page rides above the shared bottom navigation.
+        LinearLayout shell = new LinearLayout(this);
+        shell.setOrientation(LinearLayout.VERTICAL);
+        shell.setBackgroundColor(BG);
+        scroll.setLayoutParams(new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
+        shell.addView(scroll);
+        shell.addView(NavBar.buat(this, NavBar.PROFIL));
+        setContentView(shell);
 
         if (getIntent() != null && getIntent().getBooleanExtra("open_add", false)) {
             getIntent().removeExtra("open_add");
@@ -570,20 +830,489 @@ public class MainActivity extends Activity {
             });
             box.addView(first);
             listBox.addView(box);
+            allBox.removeAllViews();
+            listBox.setLayoutParams(new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
             return;
         }
-        for (int i = 0; i < profiles.size(); i++) {
-            View row = profileRow(profiles.get(i));
+        // 1.8.0 directory (Master's pattern, 3 Dec 2026): the whole
+        // profile list lives here, in two clear sections. BANGUN on
+        // top (pinned first, then most recently opened, the deck
+        // order the Hub has always used), TIDUR below, each header
+        // carrying its live count. The search field above filters
+        // both sections at once. The old capped deck and its See all
+        // panel are absorbed by this list: every profile is visible
+        // and reachable from the home page itself.
+        listBox.setLayoutParams(new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        List<ProfileStore.Profile> bangun = new ArrayList<>();
+        List<ProfileStore.Profile> tidur = new ArrayList<>();
+        for (ProfileStore.Profile p : profiles) {
+            if (!kunciCari.isEmpty()
+                    && !p.name.toLowerCase().contains(kunciCari)) continue;
+            if (HubState.isSleeping(this, p.slot)) tidur.add(p);
+            else bangun.add(p);
+        }
+        bangun.sort((a, b) -> {
+            if (a.pinned != b.pinned) return a.pinned ? -1 : 1;
+            if (a.opened != b.opened) return Long.compare(b.opened, a.opened);
+            return 0;
+        });
+        tidur.sort((a, b) -> Long.compare(
+                HubState.sleepRequestedAt(this, b.slot),
+                HubState.sleepRequestedAt(this, a.slot)));
+        // The currently open profile: the most recently opened one
+        // that is awake; its row carries the accent edge marker.
+        ProfileStore.Profile terbuka = null;
+        for (ProfileStore.Profile p : bangun) {
+            if (p.opened > 0) { terbuka = p; break; }
+        }
+        int idxAnim = 0;
+        listBox.addView(dirKepalaSeksi("BANGUN", bangun.size()));
+        if (bangun.isEmpty()) {
+            listBox.addView(dirCatatan(kunciCari.isEmpty()
+                    ? "Semua profil sedang tidur."
+                    : "Tidak ada profil bangun yang cocok dengan pencarian."));
+        }
+        for (ProfileStore.Profile p : bangun) {
+            View row = dirRow(p, false, p == terbuka);
             if (!hubAnimated && Ui.motionOk(this)) {
                 row.setAlpha(0f);
                 row.setTranslationY(dp(6));
                 row.animate().alpha(1f).translationY(0f).setDuration(180)
                         .setInterpolator(Ui.EASE)
-                        .setStartDelay(Math.min(i * 35L, 140L)).start();
+                        .setStartDelay(Math.min(idxAnim * 35L, 140L)).start();
             }
+            idxAnim++;
             listBox.addView(row);
         }
+        listBox.addView(dirKepalaSeksi("TIDUR", tidur.size()));
+        if (tidur.isEmpty()) {
+            listBox.addView(dirCatatan(kunciCari.isEmpty()
+                    ? "Belum ada profil yang tidur."
+                    : "Tidak ada profil tidur yang cocok dengan pencarian."));
+        }
+        for (ProfileStore.Profile p : tidur) {
+            listBox.addView(dirRow(p, true, false));
+        }
         hubAnimated = true;
+        allBox.removeAllViews();
+        if (allDialog != null && allDialog.isShowing()) fillAllList();
+    }
+
+    /** Full profile list panel behind the See all button: every
+     *  profile as its usual card, in deck order, inside a fixed share
+     *  of the screen with its own scroll. Opening a profile from here
+     *  dismisses the panel (see openProfile). */
+    private void showAllProfiles() {
+        android.app.Dialog dlg = new android.app.Dialog(this);
+        LinearLayout card = new LinearLayout(this);
+        card.setOrientation(LinearLayout.VERTICAL);
+        card.setBackground(round(PANEL, 16, 0));
+        card.setPadding(dp(20), dp(18), dp(20), dp(16));
+
+        TextView t = tv("All profiles (" + profiles.size() + ")", 18, INK, Fonts.bold(this));
+        card.addView(t);
+
+        ScrollView sc = new ScrollView(this);
+        LinearLayout.LayoutParams sclp2 = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                (int) (getResources().getDisplayMetrics().heightPixels * 0.58f));
+        sclp2.topMargin = dp(6);
+        sc.setLayoutParams(sclp2);
+        allListBox = new LinearLayout(this);
+        allListBox.setOrientation(LinearLayout.VERTICAL);
+        sc.addView(allListBox);
+        card.addView(sc);
+
+        Button close = smallButton("Close", PANEL, INK2, GARIS);
+        LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        clp.topMargin = dp(14);
+        close.setLayoutParams(clp);
+        close.setOnClickListener(v -> dlg.dismiss());
+        card.addView(close);
+
+        dlg.setContentView(card);
+        if (dlg.getWindow() != null) {
+            dlg.getWindow().setBackgroundDrawable(
+                    new android.graphics.drawable.ColorDrawable(Color.TRANSPARENT));
+            int w = (int) (getResources().getDisplayMetrics().widthPixels * 0.94f);
+            dlg.getWindow().setLayout(w, ViewGroup.LayoutParams.WRAP_CONTENT);
+        }
+        dlg.setOnDismissListener(d -> {
+            if (allDialog == dlg) {
+                allDialog = null;
+                allListBox = null;
+            }
+        });
+        allDialog = dlg;
+        fillAllList();
+        dlg.show();
+    }
+
+    private void fillAllList() {
+        if (allListBox == null) return;
+        allListBox.removeAllViews();
+        List<ProfileStore.Profile> deck = new ArrayList<>(profiles);
+        deck.sort((a, b) -> {
+            if (a.pinned != b.pinned) return a.pinned ? -1 : 1;
+            if (a.opened != b.opened) return Long.compare(b.opened, a.opened);
+            return 0;
+        });
+        for (ProfileStore.Profile p : deck) {
+            allListBox.addView(profileRow(p));
+        }
+    }
+
+    private void togglePin(ProfileStore.Profile p) {
+        List<ProfileStore.Profile> all = ProfileStore.load(this);
+        boolean now = !p.pinned;
+        for (ProfileStore.Profile x : all) {
+            if (x.slot == p.slot) x.pinned = now;
+        }
+        ProfileStore.save(this, all);
+        p.pinned = now;
+        Toast.makeText(this, now ? p.name + " pinned to the main deck"
+                : p.name + " unpinned", Toast.LENGTH_SHORT).show();
+        refresh();
+    }
+
+    // ---------- 1.8.0 profile directory ----------
+
+    private View dirKepalaSeksi(String nama, int jumlah) {
+        TextView t = tv(nama + " · " + jumlah, 11, INK3,
+                Typeface.create("sans-serif", Typeface.BOLD));
+        t.setLetterSpacing(0.08f);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        lp.topMargin = dp(16);
+        lp.bottomMargin = dp(2);
+        t.setLayoutParams(lp);
+        return t;
+    }
+
+    private View dirCatatan(String teks) {
+        TextView t = tv(teks, 12.5f, INK3, null);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        lp.topMargin = dp(6);
+        lp.leftMargin = dp(2);
+        t.setLayoutParams(lp);
+        return t;
+    }
+
+    /** Avatar for the directory and the edit sheet: the user's photo
+     *  when one is set, otherwise the letter avatar in the profile's
+     *  own colour (Profile.color, which creation sets to slot-1, so
+     *  honouring it changes nothing for existing profiles). */
+    private View avatarDir(ProfileStore.Profile p, int ukuranDp) {
+        FrameLayout box = new FrameLayout(this);
+        box.setLayoutParams(new LinearLayout.LayoutParams(dp(ukuranDp), dp(ukuranDp)));
+        android.graphics.Bitmap foto = null;
+        if (!p.photo.isEmpty()) {
+            java.io.File f = new java.io.File(
+                    new java.io.File(getFilesDir(), "profile_photos"), p.photo);
+            if (f.exists()) foto = android.graphics.BitmapFactory.decodeFile(f.getPath());
+        }
+        if (foto != null) {
+            ImageView iv = new ImageView(this);
+            iv.setImageBitmap(foto);
+            iv.setScaleType(ImageView.ScaleType.CENTER_CROP);
+            iv.setOutlineProvider(new android.view.ViewOutlineProvider() {
+                @Override public void getOutline(View v, android.graphics.Outline o) {
+                    o.setOval(0, 0, v.getWidth(), v.getHeight());
+                }
+            });
+            iv.setClipToOutline(true);
+            box.addView(iv, new FrameLayout.LayoutParams(dp(ukuranDp), dp(ukuranDp)));
+        } else {
+            TextView av = new TextView(this);
+            av.setText(p.name.trim().isEmpty() ? "?" : p.name.trim().substring(0, 1).toUpperCase());
+            av.setTextColor(Color.WHITE);
+            av.setTextSize(ukuranDp * 0.36f);
+            av.setTypeface(Fonts.semibold(this));
+            av.setGravity(Gravity.CENTER);
+            GradientDrawable ac = new GradientDrawable();
+            ac.setShape(GradientDrawable.OVAL);
+            ac.setColor(ProfileStore.AURA[Math.abs(p.color) % ProfileStore.AURA.length]);
+            av.setBackground(ac);
+            box.addView(av, new FrameLayout.LayoutParams(dp(ukuranDp), dp(ukuranDp)));
+        }
+        int unread = HubState.unread(this, p.slot);
+        if (unread > 0) {
+            TextView badge = new TextView(this);
+            badge.setText(String.valueOf(unread));
+            badge.setTextColor(Color.WHITE);
+            badge.setTextSize(10.5f);
+            badge.setTypeface(Fonts.bold(this));
+            badge.setGravity(Gravity.CENTER);
+            GradientDrawable bd = new GradientDrawable();
+            bd.setShape(GradientDrawable.OVAL);
+            bd.setColor(BLUE);
+            bd.setStroke(dp(2), PANEL);
+            badge.setBackground(bd);
+            FrameLayout.LayoutParams blp = new FrameLayout.LayoutParams(dp(19), dp(19));
+            blp.gravity = Gravity.TOP | Gravity.RIGHT;
+            box.addView(badge, blp);
+        }
+        return box;
+    }
+
+    private View dirRow(ProfileStore.Profile p, boolean tidur, boolean terbuka) {
+        boolean deleting = p.id.startsWith("deleting:");
+        boolean inCall = p.id.equals(CallMode.freshOwner(this));
+        LinearLayout row = new LinearLayout(this);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        row.setBackground(Ui.press(PANEL, darkTheme ? 0xFF1E1E24 : 0xFFF4F4F7, dp(14), GARIS));
+        row.setPadding(dp(8), dp(10), dp(10), dp(10));
+        LinearLayout.LayoutParams rlp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        rlp.topMargin = dp(8);
+        row.setLayoutParams(rlp);
+
+        View aksen = new View(this);
+        aksen.setBackgroundColor(terbuka ? NavBar.AKSEN : Color.TRANSPARENT);
+        aksen.setLayoutParams(new LinearLayout.LayoutParams(dp(3), dp(40)));
+        row.addView(aksen);
+
+        View av = avatarDir(p, 46);
+        LinearLayout.LayoutParams avlp = (LinearLayout.LayoutParams) av.getLayoutParams();
+        avlp.leftMargin = dp(10);
+        av.setLayoutParams(avlp);
+        av.setOnClickListener(v -> {
+            Ui.haptic(v);
+            showEditSheet(p);
+        });
+        row.addView(av);
+
+        LinearLayout ident = new LinearLayout(this);
+        ident.setOrientation(LinearLayout.VERTICAL);
+        ident.setPadding(dp(12), 0, dp(6), 0);
+        ident.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        TextView nama = tv(p.name, 15, INK, Fonts.semibold(this));
+        nama.setMaxLines(1);
+        nama.setEllipsize(TextUtils.TruncateAt.END);
+        ident.addView(nama);
+        String status;
+        if (deleting) status = "Menghapus... buka sekali lagi untuk menyelesaikan";
+        else if (inCall) status = "Sedang menelepon";
+        else if (tidur) {
+            long req = HubState.sleepRequestedAt(this, p.slot);
+            status = req > 0 ? "Tidur sejak " + relative(req) : "Sedang tidur";
+        } else if (p.opened > 0) status = "Terakhir aktif " + relative(p.opened);
+        else status = "Belum masuk";
+        if (p.pinned && !deleting) status += " · Ditandai";
+        TextView st = tv(status, 12.5f, inCall ? GREEN : INK3,
+                inCall ? Fonts.semibold(this) : null);
+        st.setMaxLines(1);
+        st.setEllipsize(TextUtils.TruncateAt.END);
+        LinearLayout.LayoutParams stlp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        stlp.topMargin = dp(3);
+        st.setLayoutParams(stlp);
+        ident.addView(st);
+        row.addView(ident);
+
+        if (!deleting && tidur) {
+            TextView bangun = tv("Bangun", 13.5f, NavBar.AKSEN, Fonts.semibold(this));
+            bangun.setPadding(dp(10), dp(10), dp(6), dp(10));
+            bangun.setOnClickListener(v -> {
+                Ui.haptic(v);
+                openProfile(p);
+            });
+            row.addView(bangun);
+        } else if (!deleting) {
+            // x = sleep this profile now (Master's semantics, same as
+            // the Hub): it moves to the TIDUR section, stays listed,
+            // and can be woken again. It is NOT delete.
+            FrameLayout xb = new FrameLayout(this);
+            xb.setLayoutParams(new LinearLayout.LayoutParams(dp(34), dp(34)));
+            GradientDrawable xc = new GradientDrawable();
+            xc.setShape(GradientDrawable.OVAL);
+            xc.setColor(Color.TRANSPARENT);
+            xc.setStroke(dp(1), GARIS);
+            xb.setBackground(xc);
+            ImageView xi = new ImageView(this);
+            xi.setImageResource(R.drawable.ic_x);
+            xi.setColorFilter(INK2);
+            xi.setPadding(dp(9), dp(9), dp(9), dp(9));
+            xb.addView(xi, new FrameLayout.LayoutParams(dp(34), dp(34)));
+            xb.setOnClickListener(v -> {
+                Ui.haptic(v);
+                if (Ui.motionOk(this)) {
+                    row.animate().alpha(0.25f).translationY(dp(8)).setDuration(250)
+                            .setInterpolator(Ui.EASE).start();
+                }
+                hubHandler.postDelayed(() -> {
+                    HubState.requestSleep(this, p.slot);
+                    Toast.makeText(this, p.name + " tidur", Toast.LENGTH_SHORT).show();
+                    refresh();
+                }, Ui.motionOk(this) ? 250 : 0);
+            });
+            row.addView(xb);
+        }
+        row.setOnClickListener(v -> {
+            Ui.haptic(v);
+            openProfile(p);
+        });
+        row.setOnLongClickListener(v -> {
+            Ui.haptic(v);
+            showEditSheet(p);
+            return true;
+        });
+        return row;
+    }
+
+    private TextView sheetAksi(String teks, int warna) {
+        TextView t = tv(teks, 15, warna, Fonts.regular(this));
+        t.setPadding(dp(4), dp(13), dp(4), dp(13));
+        t.setBackground(Ui.press(Color.TRANSPARENT, darkTheme ? 0xFF22222A : 0xFFF1F1F4, dp(8), 0));
+        return t;
+    }
+
+    /** Free profile customisation (Master, 3 Dec 2026): change the
+     *  photo, rename, pick the avatar colour, pin, sleep or wake, and
+     *  delete. Every action the old profile card carried lives here,
+     *  plus the photo and colour controls. */
+    private void showEditSheet(ProfileStore.Profile p) {
+        android.app.Dialog dlg = new android.app.Dialog(this);
+        LinearLayout card = new LinearLayout(this);
+        card.setOrientation(LinearLayout.VERTICAL);
+        card.setBackground(round(PANEL, 16, 0));
+        card.setPadding(dp(20), dp(16), dp(20), dp(14));
+
+        LinearLayout head = new LinearLayout(this);
+        head.setOrientation(LinearLayout.HORIZONTAL);
+        head.setGravity(Gravity.CENTER_VERTICAL);
+        head.addView(avatarDir(p, 40));
+        TextView nm = tv(p.name, 16, INK, Fonts.semibold(this));
+        nm.setPadding(dp(12), 0, 0, 0);
+        nm.setMaxLines(1);
+        nm.setEllipsize(TextUtils.TruncateAt.END);
+        head.addView(nm);
+        card.addView(head);
+        View garis = new View(this);
+        garis.setBackgroundColor(GARIS);
+        LinearLayout.LayoutParams glp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, dp(1));
+        glp.topMargin = dp(12);
+        glp.bottomMargin = dp(4);
+        garis.setLayoutParams(glp);
+        card.addView(garis);
+
+        TextView buka = sheetAksi("Buka profil", INK);
+        buka.setOnClickListener(v -> { dlg.dismiss(); openProfile(p); });
+        card.addView(buka);
+        TextView foto = sheetAksi("Ganti foto profil", INK);
+        foto.setOnClickListener(v -> {
+            dlg.dismiss();
+            fotoUntukId = p.id;
+            try {
+                Intent pick = new Intent(Intent.ACTION_PICK);
+                pick.setType("image/*");
+                startActivityForResult(pick, REQ_PHOTO);
+            } catch (Exception e) {
+                Toast.makeText(this, "Pemilih foto tidak tersedia", Toast.LENGTH_SHORT).show();
+            }
+        });
+        card.addView(foto);
+        if (!p.photo.isEmpty()) {
+            TextView hapusFoto = sheetAksi("Hapus foto (kembali ke huruf)", INK);
+            hapusFoto.setOnClickListener(v -> {
+                dlg.dismiss();
+                simpanProfil(p, x -> x.photo = "");
+                refresh();
+            });
+            card.addView(hapusFoto);
+        }
+        TextView rename = sheetAksi("Rename", INK);
+        rename.setOnClickListener(v -> { dlg.dismiss(); showRenameDialog(p); });
+        card.addView(rename);
+
+        TextView lblWarna = tv("Warna avatar", 12, INK3,
+                Typeface.create("sans-serif", Typeface.BOLD));
+        LinearLayout.LayoutParams wlp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        wlp.topMargin = dp(10);
+        wlp.bottomMargin = dp(6);
+        lblWarna.setLayoutParams(wlp);
+        card.addView(lblWarna);
+        LinearLayout barisWarna = new LinearLayout(this);
+        barisWarna.setOrientation(LinearLayout.HORIZONTAL);
+        for (int i = 0; i < ProfileStore.AURA.length; i++) {
+            final int idxW = i;
+            View chip = new View(this);
+            GradientDrawable cd = new GradientDrawable();
+            cd.setShape(GradientDrawable.OVAL);
+            cd.setColor(ProfileStore.AURA[i]);
+            if (Math.abs(p.color) % ProfileStore.AURA.length == i) {
+                cd.setStroke(dp(2), INK);
+            }
+            chip.setBackground(cd);
+            LinearLayout.LayoutParams chlp = new LinearLayout.LayoutParams(dp(30), dp(30));
+            chlp.rightMargin = dp(8);
+            chip.setLayoutParams(chlp);
+            chip.setOnClickListener(v -> {
+                dlg.dismiss();
+                simpanProfil(p, x -> x.color = idxW);
+                refresh();
+            });
+            barisWarna.addView(chip);
+        }
+        card.addView(barisWarna);
+
+        TextView pin = sheetAksi(p.pinned ? "Lepas tanda (unpin)" : "Tandai (pin)", INK);
+        pin.setOnClickListener(v -> { dlg.dismiss(); togglePin(p); });
+        card.addView(pin);
+        boolean tidur = HubState.isSleeping(this, p.slot);
+        if (!p.id.startsWith("deleting:")) {
+            TextView sw = sheetAksi(tidur ? "Bangunkan" : "Tidurkan", INK);
+            sw.setOnClickListener(v -> {
+                dlg.dismiss();
+                if (tidur) openProfile(p);
+                else {
+                    HubState.requestSleep(this, p.slot);
+                    Toast.makeText(this, p.name + " tidur", Toast.LENGTH_SHORT).show();
+                    refresh();
+                }
+            });
+            card.addView(sw);
+        }
+        TextView del = sheetAksi("Hapus profil", RED);
+        del.setOnClickListener(v -> { dlg.dismiss(); confirmDelete(p); });
+        card.addView(del);
+
+        dlg.setContentView(card);
+        if (dlg.getWindow() != null) {
+            dlg.getWindow().setBackgroundDrawable(
+                    new android.graphics.drawable.ColorDrawable(Color.TRANSPARENT));
+            dlg.getWindow().setLayout(ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT);
+            dlg.getWindow().setGravity(Gravity.BOTTOM);
+        }
+        if (Ui.motionOk(this)) {
+            card.setTranslationY(dp(24));
+            card.setAlpha(0f);
+            card.animate().translationY(0f).alpha(1f).setDuration(280)
+                    .setInterpolator(Ui.EASE).start();
+        }
+        dlg.show();
+    }
+
+    private interface UbahProfil {
+        void ubah(ProfileStore.Profile p);
+    }
+
+    private void simpanProfil(ProfileStore.Profile target, UbahProfil u) {
+        List<ProfileStore.Profile> all = ProfileStore.load(this);
+        for (ProfileStore.Profile x : all) {
+            if (x.id.equals(target.id)) u.ubah(x);
+        }
+        // Keep the caller's object in step for the immediate refresh.
+        u.ubah(target);
+        ProfileStore.save(this, all);
     }
 
     private View profileRow(ProfileStore.Profile p) {
@@ -663,6 +1392,7 @@ public class MainActivity extends Activity {
                 : HubState.isSleeping(this, p.slot) ? "Asleep \u00b7 resting until reopened"
                 : opened ? "Asleep \u00b7 last opened " + relative(p.opened)
                 : "Not signed in yet";
+        if (p.pinned && !deleting) meta = meta + " \u00b7 Pinned";
         TextView metaTv = tv(meta, 12.5f, inCall ? GREEN : INK3,
                 inCall ? Fonts.semibold(this) : null);
         metaTv.setMaxLines(1);
@@ -685,9 +1415,9 @@ public class MainActivity extends Activity {
         LinearLayout actions = new LinearLayout(this);
         actions.setOrientation(LinearLayout.HORIZONTAL);
         actions.setGravity(Gravity.CENTER_VERTICAL);
-        TextView open = tv("Open", 13.5f, BLUE_DARK, Fonts.semibold(this));
+        TextView open = tv("Open", 13f, BLUE_DARK, Fonts.semibold(this));
         open.setBackground(Ui.press(Color.TRANSPARENT, darkTheme ? 0xFF22222A : 0xFFF1F1F4, dp(8), 0));
-        open.setPadding(dp(10), dp(9), dp(14), dp(9));
+        open.setPadding(dp(8), dp(9), dp(10), dp(9));
         open.setOnClickListener(v -> {
             Ui.haptic(v);
             openProfile(p);
@@ -697,9 +1427,19 @@ public class MainActivity extends Activity {
         spacer.setLayoutParams(new LinearLayout.LayoutParams(0, 1, 1f));
         actions.addView(spacer);
         if (!deleting) {
-            TextView rename = tv("Rename", 13.5f, INK2, Fonts.semibold(this));
+            TextView pin = tv(p.pinned ? "Unpin" : "Pin", 13f, INK2, Fonts.semibold(this));
+            pin.setBackground(Ui.press(Color.TRANSPARENT, darkTheme ? 0xFF22222A : 0xFFF1F1F4, dp(8), 0));
+            pin.setPadding(dp(8), dp(9), dp(8), dp(9));
+            pin.setOnClickListener(v -> {
+                Ui.haptic(v);
+                togglePin(p);
+            });
+            actions.addView(pin);
+        }
+        if (!deleting) {
+            TextView rename = tv("Rename", 13f, INK2, Fonts.semibold(this));
             rename.setBackground(Ui.press(Color.TRANSPARENT, darkTheme ? 0xFF22222A : 0xFFF1F1F4, dp(8), 0));
-            rename.setPadding(dp(10), dp(9), dp(10), dp(9));
+            rename.setPadding(dp(8), dp(9), dp(8), dp(9));
             rename.setOnClickListener(v -> {
                 Ui.haptic(v);
                 showRenameDialog(p);
@@ -707,9 +1447,9 @@ public class MainActivity extends Activity {
             actions.addView(rename);
         }
         if (!deleting && opened && !inCall && !HubState.isSleeping(this, p.slot)) {
-            TextView sleep = tv("Sleep", 13.5f, INK2, Fonts.semibold(this));
+            TextView sleep = tv("Sleep", 13f, INK2, Fonts.semibold(this));
             sleep.setBackground(Ui.press(Color.TRANSPARENT, darkTheme ? 0xFF22222A : 0xFFF1F1F4, dp(8), 0));
-            sleep.setPadding(dp(10), dp(9), dp(10), dp(9));
+            sleep.setPadding(dp(8), dp(9), dp(8), dp(9));
             sleep.setOnClickListener(v -> {
                 Ui.haptic(v);
                 HubState.requestSleep(this, p.slot);
@@ -718,9 +1458,9 @@ public class MainActivity extends Activity {
             });
             actions.addView(sleep);
         }
-        TextView del = tv("Delete", 13.5f, RED, Fonts.semibold(this));
+        TextView del = tv("Delete", 13f, RED, Fonts.semibold(this));
         del.setBackground(Ui.press(Color.TRANSPARENT, RED_BG, dp(8), 0));
-        del.setPadding(dp(14), dp(9), dp(10), dp(9));
+        del.setPadding(dp(10), dp(9), dp(8), dp(9));
         del.setOnClickListener(v -> {
             Ui.haptic(v);
             confirmDelete(p);
@@ -762,6 +1502,7 @@ public class MainActivity extends Activity {
     }
 
     private void openProfile(ProfileStore.Profile p) {
+        if (allDialog != null && allDialog.isShowing()) allDialog.dismiss();
         // Opening a profile wakes it: any manual Sleep state clears.
         HubState.clearSleep(this, p.slot);
         // Stamp last opened, like the desktop Hub "terakhir" record.
@@ -871,7 +1612,7 @@ public class MainActivity extends Activity {
     }
 
     private void showAddDialog() {
-        if (profiles.size() >= ProfileStore.MAX_PROFILES) {
+        if (!ProfileStore.canAdd(profiles)) {
             Toast.makeText(this, "Profile limit reached (" + ProfileStore.MAX_PROFILES + ")", Toast.LENGTH_LONG).show();
             return;
         }
@@ -923,19 +1664,8 @@ public class MainActivity extends Activity {
                 ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         // center the brand row inside wrap
         ((LinearLayout.LayoutParams) brand.getLayoutParams()).gravity = Gravity.CENTER_HORIZONTAL;
-        TextView word = tv("Osvyn", 44, 0xFF101014, Fonts.bold(this));
-        word.setLetterSpacing(-0.02f);
-        brand.addView(word);
-        TextView dot = new TextView(this);
-        LinearLayout.LayoutParams dlp = new LinearLayout.LayoutParams(dp(9), dp(9));
-        dlp.leftMargin = dp(4);
-        dlp.bottomMargin = dp(8);
-        dot.setLayoutParams(dlp);
-        GradientDrawable dc = new GradientDrawable();
-        dc.setShape(GradientDrawable.OVAL);
-        dc.setColor(CYAN);
-        dot.setBackground(dc);
-        brand.addView(dot);
+        // Official wordmark image (1.7.1), not typeset text.
+        brand.addView(Ui.wordmark(this, 46));
         wrap.addView(brand);
 
         TextView teks = tv("Preparing new profile", 15, 0xFF3C3C44,
@@ -1097,7 +1827,15 @@ public class MainActivity extends Activity {
             styleToggle(ecoBtn, on, false);
             ecoDesc.setText(on
                     ? "On. Background scans run every 60 s; a notification can lag a little."
-                    : "Off. Background scans run every 15 s.");
+                    : "Off. Background scans run every 60 s.");
+        }
+        if (watchBtn != null) {
+            boolean on = HubState.watchEnabled(this);
+            watchBtn.setText(on ? "On" : "Off");
+            styleToggle(watchBtn, on, false);
+            watchDesc.setText(on
+                    ? "On. Opened profiles are watched for new messages."
+                    : "Off. The watcher service is stopped and no profile is watched, until this is turned on again.");
         }
         if (lockBtn != null) {
             boolean has = HubState.hasPin(this);
@@ -1180,6 +1918,23 @@ public class MainActivity extends Activity {
 
     private void toggleEco() {
         HubState.setBool(this, "eco.enabled", !HubState.eco(this));
+        refresh();
+    }
+
+    /** Master watcher switch (1.7.7): off is a real stop, not a
+     *  display state. The service is stopped now, WatchService.start
+     *  refuses to run while off, profile pages never inject the
+     *  watcher script, and a watcher already running in an open page
+     *  is suspended on its next lifecycle pass. The flag lives in
+     *  the shared HubState file, so it survives app restarts. */
+    private void toggleWatch() {
+        boolean next = !HubState.watchEnabled(this);
+        HubState.setWatchEnabled(this, next);
+        if (next) {
+            WatchService.start(this);
+        } else {
+            stopService(new Intent(this, WatchService.class));
+        }
         refresh();
     }
 
@@ -1457,6 +2212,41 @@ public class MainActivity extends Activity {
         super.onActivityResult(requestCode, resultCode, data);
         if (resultCode != RESULT_OK || data == null || data.getData() == null) return;
         Uri uri = data.getData();
+        if (requestCode == REQ_PHOTO) {
+            // 1.8.0 profile photo: copy the picked image into the
+            // app's own profile_photos folder (downscaled to 512 px),
+            // so it survives the picker grant and other apps.
+            try {
+                android.graphics.Bitmap bmp;
+                try (java.io.InputStream in = getContentResolver().openInputStream(uri)) {
+                    bmp = android.graphics.BitmapFactory.decodeStream(in);
+                }
+                if (bmp == null) throw new Exception("gambar tidak terbaca");
+                int maks = Math.max(bmp.getWidth(), bmp.getHeight());
+                if (maks > 512) {
+                    float skala = 512f / maks;
+                    bmp = android.graphics.Bitmap.createScaledBitmap(bmp,
+                            Math.max(1, (int) (bmp.getWidth() * skala)),
+                            Math.max(1, (int) (bmp.getHeight() * skala)), true);
+                }
+                java.io.File dir = new java.io.File(getFilesDir(), "profile_photos");
+                if (!dir.exists()) dir.mkdirs();
+                String nama = "foto-" + Math.abs(fotoUntukId.hashCode()) + ".jpg";
+                try (java.io.FileOutputStream out = new java.io.FileOutputStream(
+                        new java.io.File(dir, nama))) {
+                    bmp.compress(android.graphics.Bitmap.CompressFormat.JPEG, 88, out);
+                }
+                final String nm = nama;
+                for (ProfileStore.Profile p : profiles) {
+                    if (p.id.equals(fotoUntukId)) simpanProfil(p, x -> x.photo = nm);
+                }
+                Toast.makeText(this, "Foto profil diganti", Toast.LENGTH_SHORT).show();
+                refresh();
+            } catch (Exception e) {
+                Toast.makeText(this, "Foto gagal dipasang", Toast.LENGTH_SHORT).show();
+            }
+            return;
+        }
         if (requestCode == REQ_EXPORT) {
             try {
                 org.json.JSONArray arr = new org.json.JSONArray();
@@ -1489,7 +2279,7 @@ public class MainActivity extends Activity {
                 for (ProfileStore.Profile p : all) names.add(p.name);
                 int added = 0;
                 for (int i = 0; i < arr.length(); i++) {
-                    if (all.size() >= ProfileStore.MAX_PROFILES) break;
+                    if (!ProfileStore.canAdd(all)) break;
                     org.json.JSONObject o = arr.optJSONObject(i);
                     if (o == null) continue;
                     String name = o.optString("name", "").trim();

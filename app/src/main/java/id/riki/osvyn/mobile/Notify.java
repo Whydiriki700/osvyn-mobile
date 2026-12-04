@@ -31,6 +31,11 @@ public final class Notify {
         NotificationManager nm = (NotificationManager) ctx.getSystemService(Context.NOTIFICATION_SERVICE);
         if (nm == null) return;
 
+        // Vibration follows the system (VD verdict, 3 Dec 2026):
+        // the app-made 180/120/180 pattern is removed. Channels are
+        // immutable once created, so the channel is recreated to
+        // let the removal take effect on existing installs.
+        nm.deleteNotificationChannel(CH_MESSAGES);
         NotificationChannel msgs = new NotificationChannel(
                 CH_MESSAGES, "Muse messages", NotificationManager.IMPORTANCE_HIGH);
         msgs.setDescription("New incoming messages in your Muse profiles");
@@ -40,7 +45,6 @@ public final class Notify {
                 .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
                 .build());
         msgs.enableVibration(true);
-        msgs.setVibrationPattern(new long[]{0, 180, 120, 180});
         msgs.enableLights(true);
         nm.createNotificationChannel(msgs);
 
@@ -104,6 +108,46 @@ public final class Notify {
                     | Notification.DEFAULT_LIGHTS);
         }
         nm.notify(notifIdForSlot(slot), b.build());
+    }
+
+    /**
+     * Bridge conversation message (1.8.0): sounds on the message
+     * channel unless the caller already decided it must be silent
+     * (a mute the user chose, or quiet hours); the tap opens the
+     * exact conversation room.
+     */
+    public static void postBridgeMessage(Context ctx, int convId, String nama,
+                                         String lawan, boolean grup, String teks,
+                                         boolean senyap, boolean pratinjau) {
+        ensureChannels(ctx);
+        NotificationManager nm = (NotificationManager) ctx.getSystemService(Context.NOTIFICATION_SERVICE);
+        if (nm == null) return;
+        Intent i = new Intent(ctx, BridgeRoomActivity.class);
+        i.putExtra("conv", convId);
+        i.putExtra("nama", nama);
+        i.putExtra("lawan", lawan);
+        i.putExtra("grup", grup);
+        i.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP
+                | Intent.FLAG_ACTIVITY_NEW_TASK);
+        PendingIntent pi = PendingIntent.getActivity(ctx, 5000 + convId, i,
+                PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+        String isi = pratinjau && teks != null && !teks.trim().isEmpty()
+                ? teks.trim() : "Pesan baru";
+        Notification.Builder b = new Notification.Builder(
+                ctx, senyap ? CH_MESSAGES_SILENT : CH_MESSAGES)
+                .setSmallIcon(R.drawable.ic_stat_muse)
+                .setContentTitle(nama)
+                .setContentText(isi)
+                .setStyle(new Notification.BigTextStyle().bigText(isi))
+                .setContentIntent(pi)
+                .setAutoCancel(true)
+                .setCategory(Notification.CATEGORY_MESSAGE)
+                .setPriority(senyap ? Notification.PRIORITY_LOW : Notification.PRIORITY_HIGH);
+        if (!senyap) {
+            b.setDefaults(Notification.DEFAULT_SOUND | Notification.DEFAULT_VIBRATE
+                    | Notification.DEFAULT_LIGHTS);
+        }
+        nm.notify(5000 + convId, b.build());
     }
 
     public static void cancelForSlot(Context ctx, int slot) {

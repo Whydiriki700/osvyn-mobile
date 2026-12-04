@@ -19,15 +19,34 @@ import java.util.List;
  */
 public final class ProfileStore {
 
+    // Profile limit, set per edition at build time (Master's order,
+    // 1 Dec 2026, superseding the single 50 cap of 29 Nov 2026):
+    // User edition = 10. Master edition = 0, and 0 is an explicit
+    // NO-LIMIT sentinel: canAdd() never compares the profile count
+    // against any cap when the value is 0 or less, so the Master
+    // edition carries no hidden large number as its limit. The
+    // refusal lives in canAdd() so the Hub dialog and the import
+    // path enforce the same number. The resting tree value is the
+    // User edition's 10, the restrictive one, so a build that forgets
+    // to set the edition fails safe. SLOT_POOL is a separate
+    // mechanism: Android requires one declared activity component
+    // per profile process, and the build declares 200 of them
+    // (Profile1Activity..Profile200Activity, generated stubs).
     public static final int MAX_PROFILES = 10;
+    public static final int SLOT_POOL = 200;
     public static final String MUSE_URL = "https://muse.ai/";
 
     public static final class Profile {
         public final String id;
-        public final String name;
-        public final int slot;   // 1..10, owns one process + one WebView data dir
-        public final int color;  // index into COLORS
+        public String name;
+        public final int slot;   // owns one process + one WebView data dir
+        public int color;  // index into COLORS
         public long opened;      // unix ms of last open, 0 = never opened
+        public boolean pinned;   // pinned to the Hub's main deck (1.7.5)
+        // 1.8.0 free profile customisation (Master, 3 Dec 2026): a
+        // user-picked photo, stored as a file name inside the app's
+        // profile_photos directory; "" keeps the letter avatar.
+        public String photo = "";
 
         Profile(String id, String name, int slot, int color) {
             this.id = id;
@@ -35,14 +54,26 @@ public final class ProfileStore {
             this.slot = slot;
             this.color = color;
             this.opened = 0;
+            this.pinned = false;
         }
 
         Profile(String id, String name, int slot, int color, long opened) {
+            this(id, name, slot, color, opened, false);
+        }
+
+        Profile(String id, String name, int slot, int color, long opened, boolean pinned) {
+            this(id, name, slot, color, opened, pinned, "");
+        }
+
+        Profile(String id, String name, int slot, int color, long opened, boolean pinned,
+                String photo) {
             this.id = id;
             this.name = name;
             this.slot = slot;
             this.color = color;
             this.opened = opened;
+            this.pinned = pinned;
+            this.photo = photo == null ? "" : photo;
         }
     }
 
@@ -85,7 +116,9 @@ public final class ProfileStore {
                         o.getString("name"),
                         o.getInt("slot"),
                         o.optInt("color", 0),
-                        o.optLong("opened", 0)));
+                        o.optLong("opened", 0),
+                        o.optBoolean("pinned", false),
+                        o.optString("photo", "")));
             }
         } catch (Exception ignored) {
             // Corrupt file: return what was parsed rather than crash.
@@ -103,6 +136,8 @@ public final class ProfileStore {
                 o.put("slot", p.slot);
                 o.put("color", p.color);
                 o.put("opened", p.opened);
+                o.put("pinned", p.pinned);
+                o.put("photo", p.photo);
                 arr.put(o);
             }
             // Atomic replace (1.4.3): write a temp file, then rename.
@@ -128,13 +163,20 @@ public final class ProfileStore {
         }
     }
 
-    /** Smallest free slot in 1..MAX_PROFILES, or -1 when full. */
+    /** True while another profile may be created under MAX_PROFILES.
+     *  A MAX_PROFILES of 0 or less means no profile cap at all (the
+     *  Master edition): this returns true without any size comparison. */
+    public static boolean canAdd(List<Profile> profiles) {
+        return MAX_PROFILES <= 0 || profiles.size() < MAX_PROFILES;
+    }
+
+    /** Smallest free slot in 1..SLOT_POOL, or -1 when the pool is full. */
     public static int freeSlot(List<Profile> profiles) {
-        boolean[] used = new boolean[MAX_PROFILES + 1];
+        boolean[] used = new boolean[SLOT_POOL + 1];
         for (Profile p : profiles) {
-            if (p.slot >= 1 && p.slot <= MAX_PROFILES) used[p.slot] = true;
+            if (p.slot >= 1 && p.slot <= SLOT_POOL) used[p.slot] = true;
         }
-        for (int s = 1; s <= MAX_PROFILES; s++) {
+        for (int s = 1; s <= SLOT_POOL; s++) {
             if (!used[s]) return s;
         }
         return -1;
@@ -146,18 +188,14 @@ public final class ProfileStore {
     }
 
     public static Class<?> activityClassForSlot(int slot) {
-        switch (slot) {
-            case 1: return Profile1Activity.class;
-            case 2: return Profile2Activity.class;
-            case 3: return Profile3Activity.class;
-            case 4: return Profile4Activity.class;
-            case 5: return Profile5Activity.class;
-            case 6: return Profile6Activity.class;
-            case 7: return Profile7Activity.class;
-            case 8: return Profile8Activity.class;
-            case 9: return Profile9Activity.class;
-            case 10: return Profile10Activity.class;
-            default: return Profile1Activity.class;
+        // Reflective on purpose: the slot classes are generated stubs
+        // (Profile<slot>Activity), so no switch needs editing when the
+        // pool grows. Falls back to slot 1's class if a slot has no
+        // declared component, which freeSlot's pool bound prevents.
+        try {
+            return Class.forName("id.riki.osvyn.mobile.Profile" + slot + "Activity");
+        } catch (Throwable t) {
+            return Profile1Activity.class;
         }
     }
 }
