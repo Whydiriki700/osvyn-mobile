@@ -37,4 +37,34 @@ public final class Fonts {
         if (semibold == null) semibold = load(ctx, "fonts/inter-semibold.ttf", Typeface.BOLD);
         return semibold;
     }
+
+    // Paket poles Mobile (Master, 8 Dec 2026): the official Osvyn
+    // fonts on the package surfaces (profile selector sheet, chat
+    // attach, All Profiles page). Display = Poppins, body =
+    // Archivo, technical accents = Space Mono. The Inter accessors
+    // above stay for the surfaces outside this package.
+    private static Typeface display;
+    private static Typeface body;
+    private static Typeface bodySemibold;
+    private static Typeface mono;
+
+    public static Typeface display(Context ctx) {
+        if (display == null) display = load(ctx, "fonts/poppins-semibold.ttf", Typeface.BOLD);
+        return display;
+    }
+
+    public static Typeface body(Context ctx) {
+        if (body == null) body = load(ctx, "fonts/archivo-regular.ttf", Typeface.NORMAL);
+        return body;
+    }
+
+    public static Typeface bodySemibold(Context ctx) {
+        if (bodySemibold == null) bodySemibold = load(ctx, "fonts/archivo-semibold.ttf", Typeface.BOLD);
+        return bodySemibold;
+    }
+
+    public static Typeface mono(Context ctx) {
+        if (mono == null) mono = load(ctx, "fonts/space-mono-regular.ttf", Typeface.NORMAL);
+        return mono;
+    }
 }

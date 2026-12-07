@@ -73,13 +73,18 @@ public class MainActivity extends Activity {
      *  the default still follows the phone, as before. */
     private void applyTheme() {
         darkTheme = Ui.darkAktif(this);
+        // Paket poles (Master, 8 Dec 2026): the home page takes the
+        // modern VD ground from the frozen All Profiles board:
+        // cool neutral grey, cards lifted by shadow, no hairlines
+        // on directory surfaces.
+        BG = 0xFFEEF0F3;
         if (!darkTheme) return;
         INK = 0xFFF4F4F6;
         INK2 = 0xFFC9CCD4;
         INK3 = 0xFF83878F;
         GARIS = 0xFF26262E;
-        BG = 0xFF0E0E11;
-        PANEL = 0xFF17171C;
+        BG = 0xFF0F1013;
+        PANEL = 0xFF1A1C20;
         GREEN = 0xFF3ECF7E;
         GREEN_BG = 0xFF14301F;
         GRAY_BG = 0xFF1E1E24;
@@ -472,7 +477,7 @@ public class MainActivity extends Activity {
         statsBox.addView(botLine);
         root.addView(statsBox);
 
-        TextView section = tv("PROFILES", 11, INK3, Typeface.create("sans-serif", Typeface.BOLD));
+        TextView section = tv("PROFILES", 11, INK3, Fonts.mono(this));
         section.setLetterSpacing(0.08f);
         LinearLayout.LayoutParams seclp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
@@ -490,9 +495,12 @@ public class MainActivity extends Activity {
         cariProfil.setHintTextColor(INK3);
         cariProfil.setTextColor(INK);
         cariProfil.setTextSize(14);
-        cariProfil.setTypeface(Fonts.regular(this));
+        cariProfil.setTypeface(Fonts.body(this));
         cariProfil.setSingleLine(true);
-        cariProfil.setBackground(round(PANEL, 12, GARIS));
+        cariProfil.setBackground(round(PANEL, 16, 0));
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
+            cariProfil.setElevation(dp(2));
+        }
         cariProfil.setPadding(dp(14), dp(11), dp(14), dp(11));
         LinearLayout.LayoutParams carilp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
@@ -795,7 +803,10 @@ public class MainActivity extends Activity {
             LinearLayout box = new LinearLayout(this);
             box.setOrientation(LinearLayout.VERTICAL);
             box.setGravity(Gravity.CENTER);
-            box.setBackground(round(PANEL, 16, GARIS));
+            box.setBackground(round(PANEL, 20, 0));
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
+                box.setElevation(dp(2));
+            }
             box.setPadding(dp(30), dp(32), dp(30), dp(32));
             LinearLayout.LayoutParams blp = new LinearLayout.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
@@ -895,6 +906,17 @@ public class MainActivity extends Activity {
         for (ProfileStore.Profile p : tidur) {
             listBox.addView(dirRow(p, true, false));
         }
+        // End-of-list line (VD board): how much of the directory
+        // is on screen, in the mono accent.
+        int tampil = bangun.size() + tidur.size();
+        TextView kaki = tv(tampil + " dari " + profiles.size() + " profil · akhir daftar",
+                10.5f, INK3, Fonts.mono(this));
+        kaki.setGravity(Gravity.CENTER);
+        LinearLayout.LayoutParams kflp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        kflp.topMargin = dp(18);
+        kaki.setLayoutParams(kflp);
+        listBox.addView(kaki);
         hubAnimated = true;
         allBox.removeAllViews();
         if (allDialog != null && allDialog.isShowing()) fillAllList();
@@ -981,8 +1003,7 @@ public class MainActivity extends Activity {
     // ---------- 1.8.0 profile directory ----------
 
     private View dirKepalaSeksi(String nama, int jumlah) {
-        TextView t = tv(nama + " · " + jumlah, 11, INK3,
-                Typeface.create("sans-serif", Typeface.BOLD));
+        TextView t = tv(nama + " · " + jumlah, 11, INK3, Fonts.mono(this));
         t.setLetterSpacing(0.08f);
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
@@ -1021,21 +1042,25 @@ public class MainActivity extends Activity {
             iv.setScaleType(ImageView.ScaleType.CENTER_CROP);
             iv.setOutlineProvider(new android.view.ViewOutlineProvider() {
                 @Override public void getOutline(View v, android.graphics.Outline o) {
-                    o.setOval(0, 0, v.getWidth(), v.getHeight());
+                    o.setRoundRect(0, 0, v.getWidth(), v.getHeight(), dp(14));
                 }
             });
             iv.setClipToOutline(true);
             box.addView(iv, new FrameLayout.LayoutParams(dp(ukuranDp), dp(ukuranDp)));
         } else {
+            // Paket poles: soft-tint rounded tile, the letter in the
+            // profile's full colour (VD modern language, no solid
+            // aura block).
+            int warna = ProfileStore.AURA[Math.abs(p.color) % ProfileStore.AURA.length];
             TextView av = new TextView(this);
             av.setText(p.name.trim().isEmpty() ? "?" : p.name.trim().substring(0, 1).toUpperCase());
-            av.setTextColor(Color.WHITE);
+            av.setTextColor(warna);
             av.setTextSize(ukuranDp * 0.36f);
-            av.setTypeface(Fonts.semibold(this));
+            av.setTypeface(Fonts.bodySemibold(this));
             av.setGravity(Gravity.CENTER);
             GradientDrawable ac = new GradientDrawable();
-            ac.setShape(GradientDrawable.OVAL);
-            ac.setColor(ProfileStore.AURA[Math.abs(p.color) % ProfileStore.AURA.length]);
+            ac.setColor((warna & 0x00FFFFFF) | 0x24000000);
+            ac.setCornerRadius(dp(14));
             av.setBackground(ac);
             box.addView(av, new FrameLayout.LayoutParams(dp(ukuranDp), dp(ukuranDp)));
         }
@@ -1065,21 +1090,44 @@ public class MainActivity extends Activity {
         LinearLayout row = new LinearLayout(this);
         row.setOrientation(LinearLayout.HORIZONTAL);
         row.setGravity(Gravity.CENTER_VERTICAL);
-        row.setBackground(Ui.press(PANEL, darkTheme ? 0xFF1E1E24 : 0xFFF4F4F7, dp(14), GARIS));
-        row.setPadding(dp(8), dp(10), dp(10), dp(10));
+        // Paket poles: no hairline border; one uniform soft shadow
+        // on every card, radius 20, 68px touch target (VD board).
+        row.setBackground(Ui.press(PANEL, darkTheme ? 0xFF22242A : 0xFFF4F4F7, dp(20), 0));
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
+            row.setElevation(dp(2));
+        }
+        row.setMinimumHeight(dp(68));
+        row.setPadding(dp(10), dp(10), dp(10), dp(10));
         LinearLayout.LayoutParams rlp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         rlp.topMargin = dp(8);
         row.setLayoutParams(rlp);
 
-        View aksen = new View(this);
-        aksen.setBackgroundColor(terbuka ? NavBar.AKSEN : Color.TRANSPARENT);
-        aksen.setLayoutParams(new LinearLayout.LayoutParams(dp(3), dp(40)));
-        row.addView(aksen);
-
-        View av = avatarDir(p, 46);
+        View av = avatarDir(p, 48);
+        if (terbuka) {
+            // The open profile carries the accent check badge
+            // (VD board), replacing the old left edge bar.
+            FrameLayout kotak = (FrameLayout) av;
+            FrameLayout ckb = new FrameLayout(this);
+            GradientDrawable cg = new GradientDrawable();
+            cg.setShape(GradientDrawable.OVAL);
+            cg.setColor(NavBar.AKSEN);
+            cg.setStroke(dp(2), PANEL);
+            ckb.setBackground(cg);
+            FrameLayout.LayoutParams cklp = new FrameLayout.LayoutParams(dp(20), dp(20));
+            cklp.gravity = Gravity.BOTTOM | Gravity.RIGHT;
+            ckb.setLayoutParams(cklp);
+            ImageView ck = new ImageView(this);
+            ck.setImageResource(R.drawable.ic_paket_centang);
+            ck.setColorFilter(Color.WHITE);
+            FrameLayout.LayoutParams icklp = new FrameLayout.LayoutParams(dp(12), dp(12));
+            icklp.gravity = Gravity.CENTER;
+            ck.setLayoutParams(icklp);
+            ckb.addView(ck);
+            kotak.addView(ckb);
+        }
         LinearLayout.LayoutParams avlp = (LinearLayout.LayoutParams) av.getLayoutParams();
-        avlp.leftMargin = dp(10);
+        avlp.leftMargin = dp(2);
         av.setLayoutParams(avlp);
         av.setOnClickListener(v -> {
             Ui.haptic(v);
@@ -1091,7 +1139,7 @@ public class MainActivity extends Activity {
         ident.setOrientation(LinearLayout.VERTICAL);
         ident.setPadding(dp(12), 0, dp(6), 0);
         ident.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-        TextView nama = tv(p.name, 15, INK, Fonts.semibold(this));
+        TextView nama = tv(p.name, 15, INK, Fonts.bodySemibold(this));
         nama.setMaxLines(1);
         nama.setEllipsize(TextUtils.TruncateAt.END);
         ident.addView(nama);
@@ -1105,9 +1153,16 @@ public class MainActivity extends Activity {
         else status = "Belum masuk";
         if (p.pinned && !deleting) status += " · Ditandai";
         TextView st = tv(status, 12.5f, inCall ? GREEN : INK3,
-                inCall ? Fonts.semibold(this) : null);
+                inCall ? Fonts.bodySemibold(this) : Fonts.body(this));
         st.setMaxLines(1);
         st.setEllipsize(TextUtils.TruncateAt.END);
+        // Status dot chip language (VD board): cyan awake, grey asleep.
+        GradientDrawable titik = new GradientDrawable();
+        titik.setShape(GradientDrawable.OVAL);
+        titik.setColor(tidur ? 0xFF8A8798 : 0xFF15B3DA);
+        titik.setBounds(0, 0, dp(7), dp(7));
+        st.setCompoundDrawables(titik, null, null, null);
+        st.setCompoundDrawablePadding(dp(6));
         LinearLayout.LayoutParams stlp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         stlp.topMargin = dp(3);
@@ -1116,8 +1171,19 @@ public class MainActivity extends Activity {
         row.addView(ident);
 
         if (!deleting && tidur) {
-            TextView bangun = tv("Bangun", 13.5f, NavBar.AKSEN, Fonts.semibold(this));
-            bangun.setPadding(dp(10), dp(10), dp(6), dp(10));
+            // Wake = the family power icon in a soft circle (VD
+            // board), same openProfile behaviour as the old label.
+            FrameLayout bangun = new FrameLayout(this);
+            bangun.setLayoutParams(new LinearLayout.LayoutParams(dp(38), dp(38)));
+            GradientDrawable bc = new GradientDrawable();
+            bc.setShape(GradientDrawable.OVAL);
+            bc.setColor(GRAY_BG);
+            bangun.setBackground(bc);
+            ImageView bi = new ImageView(this);
+            bi.setImageResource(R.drawable.ic_paket_daya);
+            bi.setColorFilter(NavBar.AKSEN);
+            bi.setPadding(dp(10), dp(10), dp(10), dp(10));
+            bangun.addView(bi, new FrameLayout.LayoutParams(dp(38), dp(38)));
             bangun.setOnClickListener(v -> {
                 Ui.haptic(v);
                 openProfile(p);
@@ -1131,8 +1197,7 @@ public class MainActivity extends Activity {
             xb.setLayoutParams(new LinearLayout.LayoutParams(dp(34), dp(34)));
             GradientDrawable xc = new GradientDrawable();
             xc.setShape(GradientDrawable.OVAL);
-            xc.setColor(Color.TRANSPARENT);
-            xc.setStroke(dp(1), GARIS);
+            xc.setColor(GRAY_BG);
             xb.setBackground(xc);
             ImageView xi = new ImageView(this);
             xi.setImageResource(R.drawable.ic_x);

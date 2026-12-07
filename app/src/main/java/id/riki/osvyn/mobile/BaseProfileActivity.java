@@ -40,9 +40,12 @@ import android.webkit.WebSettings;
 import android.webkit.WebStorage;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
+import android.graphics.Color;
+import android.widget.EditText;
 import android.widget.FrameLayout;
-import android.widget.HorizontalScrollView;
+import android.widget.ImageView;
 import android.widget.LinearLayout;
+import android.widget.ScrollView;
 import android.widget.ProgressBar;
 import android.widget.TextView;
 import android.widget.Toast;
@@ -100,6 +103,13 @@ public abstract class BaseProfileActivity extends Activity {
     private int mySlotValue = 0;
     private long lastNotifiedAt = 0L;
     private String lastNotifiedSig = "";
+    // Paket poles Varian B: counts label on the fixed Semua profil
+    // button, and the directory sheet's moving parts.
+    private TextView semuaHitung;
+    private android.app.Dialog sheetDialog;
+    private LinearLayout sheetDaftar;
+    private View sheetPanel;
+    private View sheetScrim;
 
     /** Desktop Chrome UA: muse.ai serves Osvyn desktop a full layout;
      *  its mobile layout is what left artifact panels blank in testing. */
@@ -225,16 +235,17 @@ public abstract class BaseProfileActivity extends Activity {
         root.setOrientation(LinearLayout.VERTICAL);
         root.setBackgroundColor(0xFF101014);
 
-        // The desktop profile bar (#bar in index.html), ported to mobile:
-        // one dark row of pill tabs on #101014. Inactive tabs #1B1B21 with a
-        // #26262E border and #B9B6C4 text; the active tab inverts to #E8E6DF
-        // with #141419 text. Dots are cyan when awake, #8A8798 when asleep.
-        HorizontalScrollView scroller = new HorizontalScrollView(this);
-        scroller.setBackgroundColor(0xFF101014);
-        scroller.setHorizontalScrollBarEnabled(false);
+        // Paket poles (Master, 8 Dec 2026, Varian B terkunci): the
+        // sliding pill bar is gone. A FIXED bar that never scrolls
+        // sideways in any state: Hub tab, the "Semua profil" button
+        // (grid icon + live awake/asleep counts + chevron) opening
+        // the bottom-sheet directory, +, reload. Every function of
+        // the old bar survives; profile switching moves into the
+        // sheet (two taps, like the Hub's All Profiles pattern).
         LinearLayout bar = new LinearLayout(this);
         bar.setOrientation(LinearLayout.HORIZONTAL);
         bar.setGravity(Gravity.CENTER_VERTICAL);
+        bar.setBackgroundColor(0xFF101014);
         bar.setPadding(dp(12), dp(8), dp(12), dp(8));
 
         TextView hub = tab("Hub", false, false);
@@ -249,26 +260,67 @@ public abstract class BaseProfileActivity extends Activity {
         });
         bar.addView(hub);
 
-        List<ProfileStore.Profile> all = ProfileStore.load(this);
-        for (ProfileStore.Profile p : all) {
-            boolean active = p.slot == slot;
-            TextView c = tab(p.name, active, active);
-            if (!active) {
-                c.setOnClickListener(v -> {
-                    Ui.haptic(v);
-                    pressFx(v);
-                    Intent i = new Intent(this, ProfileStore.activityClassForSlot(p.slot));
-                    i.putExtra(EXTRA_PROFILE_ID, p.id);
-                    i.putExtra(EXTRA_PROFILE_NAME, p.name);
-                    i.putExtra(EXTRA_SLOT, p.slot);
-                    // Keep the stack flat: Main > current profile only.
-                    i.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
-                    startActivity(i);
-                    overridePendingTransition(android.R.anim.fade_in, android.R.anim.fade_out);
-                });
+        LinearLayout semua = new LinearLayout(this);
+        semua.setOrientation(LinearLayout.HORIZONTAL);
+        semua.setGravity(Gravity.CENTER_VERTICAL);
+        android.graphics.drawable.StateListDrawable sbg = new android.graphics.drawable.StateListDrawable();
+        android.graphics.drawable.GradientDrawable spr = new android.graphics.drawable.GradientDrawable();
+        spr.setColor(0xFF2C2C36); spr.setCornerRadius(dp(999));
+        android.graphics.drawable.GradientDrawable snm = new android.graphics.drawable.GradientDrawable();
+        snm.setColor(0xFF1B1B21); snm.setCornerRadius(dp(999));
+        sbg.addState(new int[]{android.R.attr.state_pressed}, spr);
+        sbg.addState(new int[]{}, snm);
+        semua.setBackground(sbg);
+        semua.setPadding(dp(14), dp(7), dp(12), dp(7));
+        LinearLayout.LayoutParams slp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+        slp.leftMargin = dp(2);
+        slp.rightMargin = dp(8);
+        semua.setLayoutParams(slp);
+        ImageView grid = new ImageView(this);
+        grid.setImageResource(R.drawable.ic_paket_grid);
+        grid.setColorFilter(0xFFB9B6C4);
+        grid.setLayoutParams(new LinearLayout.LayoutParams(dp(17), dp(17)));
+        semua.addView(grid);
+        TextView semuaLabel = new TextView(this);
+        semuaLabel.setText("Semua profil");
+        semuaLabel.setTextSize(13.5f);
+        semuaLabel.setTypeface(Fonts.display(this));
+        semuaLabel.setTextColor(0xFFE8E6DF);
+        semuaLabel.setSingleLine(true);
+        LinearLayout.LayoutParams llp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        llp.leftMargin = dp(8);
+        semuaLabel.setLayoutParams(llp);
+        semua.addView(semuaLabel);
+        semuaHitung = new TextView(this);
+        semuaHitung.setTextSize(10.5f);
+        semuaHitung.setTypeface(Fonts.mono(this));
+        semuaHitung.setTextColor(0xFF8A8798);
+        semuaHitung.setSingleLine(true);
+        LinearLayout.LayoutParams hlp2 = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        hlp2.leftMargin = dp(8);
+        semuaHitung.setLayoutParams(hlp2);
+        semua.addView(semuaHitung);
+        ImageView chev = new ImageView(this);
+        chev.setImageResource(R.drawable.ic_paket_chevron);
+        chev.setColorFilter(0xFF8A8798);
+        LinearLayout.LayoutParams chlp2 = new LinearLayout.LayoutParams(dp(15), dp(15));
+        chlp2.leftMargin = dp(6);
+        chev.setLayoutParams(chlp2);
+        semua.addView(chev);
+        semua.setOnClickListener(v -> {
+            Ui.haptic(v);
+            if (Ui.motionOk(this)) {
+                chev.animate().rotation(180f).setDuration(280)
+                        .setInterpolator(Ui.EASE)
+                        .withEndAction(() -> chev.animate().rotation(0f)
+                                .setDuration(240).setInterpolator(Ui.EASE).start())
+                        .start();
             }
-            bar.addView(c);
-        }
+            tampilkanSheetProfil();
+        });
+        bar.addView(semua);
 
         TextView plus = tab("+", false, false);
         plus.setTextSize(16);
@@ -289,8 +341,8 @@ public abstract class BaseProfileActivity extends Activity {
         });
         bar.addView(reload);
 
-        scroller.addView(bar);
-        root.addView(scroller);
+        root.addView(bar);
+        segarkanHitungSemua();
 
         // Loading line (1.6.0): a custom 3dp track + cyan fill whose
         // width eases between progress values on the locked curve,
@@ -647,6 +699,432 @@ public abstract class BaseProfileActivity extends Activity {
         lp.rightMargin = dp(8);
         t.setLayoutParams(lp);
         return t;
+    }
+
+    // ---------- Paket poles: sheet direktori profil (Varian B) ----------
+
+    private void segarkanHitungSemua() {
+        if (semuaHitung == null) return;
+        List<ProfileStore.Profile> all = ProfileStore.load(this);
+        int bangun = 0;
+        for (ProfileStore.Profile p : all) {
+            if (!HubState.isSleeping(this, p.slot)) bangun++;
+        }
+        semuaHitung.setText(bangun + " aktif · " + (all.size() - bangun) + " tidur");
+    }
+
+    private void tampilkanSheetProfil() {
+        if (sheetDialog != null && sheetDialog.isShowing()) return;
+        android.app.Dialog dlg = new android.app.Dialog(this);
+        dlg.requestWindowFeature(android.view.Window.FEATURE_NO_TITLE);
+
+        FrameLayout wadah = new FrameLayout(this);
+        sheetScrim = new View(this);
+        sheetScrim.setBackgroundColor(0x99050708);
+        sheetScrim.setAlpha(0f);
+        sheetScrim.setOnClickListener(v -> tutupSheetProfil());
+        wadah.addView(sheetScrim, new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+
+        LinearLayout sheet = new LinearLayout(this);
+        sheet.setOrientation(LinearLayout.VERTICAL);
+        android.graphics.drawable.GradientDrawable sbgd = new android.graphics.drawable.GradientDrawable();
+        sbgd.setColor(0xFF1A1C20);
+        sbgd.setCornerRadii(new float[]{dp(28), dp(28), dp(28), dp(28), 0, 0, 0, 0});
+        sheet.setBackground(sbgd);
+        sheet.setPadding(dp(20), dp(10), dp(20), dp(14));
+        int tinggi = (int) (getResources().getDisplayMetrics().heightPixels * 0.78f);
+        FrameLayout.LayoutParams slp = new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, tinggi);
+        slp.gravity = Gravity.BOTTOM;
+        sheet.setLayoutParams(slp);
+        wadah.addView(sheet);
+        sheetPanel = sheet;
+
+        View handle = new View(this);
+        android.graphics.drawable.GradientDrawable hg = new android.graphics.drawable.GradientDrawable();
+        hg.setColor(0xFF3A3D44); hg.setCornerRadius(dp(999));
+        handle.setBackground(hg);
+        LinearLayout.LayoutParams hlp = new LinearLayout.LayoutParams(dp(40), dp(4));
+        hlp.gravity = Gravity.CENTER_HORIZONTAL;
+        hlp.bottomMargin = dp(12);
+        handle.setLayoutParams(hlp);
+        sheet.addView(handle);
+
+        LinearLayout kepala = new LinearLayout(this);
+        kepala.setOrientation(LinearLayout.HORIZONTAL);
+        kepala.setGravity(Gravity.CENTER_VERTICAL);
+        TextView judul = new TextView(this);
+        judul.setText("Semua profil");
+        judul.setTextSize(17f);
+        judul.setTypeface(Fonts.display(this));
+        judul.setTextColor(0xFFF2F2F5);
+        judul.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        kepala.addView(judul);
+        ImageView tutup = new ImageView(this);
+        tutup.setImageResource(R.drawable.ic_x);
+        tutup.setColorFilter(0xFF9BA0A8);
+        tutup.setPadding(dp(8), dp(8), dp(8), dp(8));
+        tutup.setLayoutParams(new LinearLayout.LayoutParams(dp(36), dp(36)));
+        tutup.setOnClickListener(v -> {
+            Ui.haptic(v);
+            tutupSheetProfil();
+        });
+        kepala.addView(tutup);
+        sheet.addView(kepala);
+
+        // Search field with the family search icon.
+        LinearLayout cariBox = new LinearLayout(this);
+        cariBox.setOrientation(LinearLayout.HORIZONTAL);
+        cariBox.setGravity(Gravity.CENTER_VERTICAL);
+        cariBox.setBackground(roundSheet(0xFF22242A, 16));
+        cariBox.setPadding(dp(12), 0, dp(12), 0);
+        LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, dp(46));
+        clp.topMargin = dp(10);
+        clp.bottomMargin = dp(6);
+        cariBox.setLayoutParams(clp);
+        ImageView icCari = new ImageView(this);
+        icCari.setImageResource(R.drawable.ic_paket_cari);
+        icCari.setColorFilter(0xFF9BA0A8);
+        icCari.setLayoutParams(new LinearLayout.LayoutParams(dp(18), dp(18)));
+        cariBox.addView(icCari);
+        EditText cari = new EditText(this);
+        cari.setHint("Cari profil");
+        cari.setHintTextColor(0xFF6E7278);
+        cari.setTextColor(0xFFF2F2F5);
+        cari.setTextSize(14f);
+        cari.setTypeface(Fonts.body(this));
+        cari.setBackground(null);
+        cari.setSingleLine(true);
+        LinearLayout.LayoutParams elp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+        elp.leftMargin = dp(8);
+        cari.setLayoutParams(elp);
+        cariBox.addView(cari);
+        sheet.addView(cariBox);
+
+        ScrollView gulir = new ScrollView(this);
+        gulir.setLayoutParams(new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
+        sheetDaftar = new LinearLayout(this);
+        sheetDaftar.setOrientation(LinearLayout.VERTICAL);
+        sheetDaftar.setPadding(0, dp(6), 0, dp(8));
+        gulir.addView(sheetDaftar);
+        sheet.addView(gulir);
+
+        cari.addTextChangedListener(new android.text.TextWatcher() {
+            @Override public void beforeTextChanged(CharSequence s, int a, int b, int c) {}
+            @Override public void onTextChanged(CharSequence s, int a, int b, int c) {
+                isiDaftarSheet(s.toString().trim().toLowerCase());
+            }
+            @Override public void afterTextChanged(android.text.Editable s) {}
+        });
+
+        dlg.setContentView(wadah);
+        android.view.Window w = dlg.getWindow();
+        if (w != null) {
+            w.setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(Color.TRANSPARENT));
+            w.setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT);
+            w.setDimAmount(0f);
+        }
+        dlg.setOnDismissListener(d -> sheetDialog = null);
+        sheetDialog = dlg;
+        isiDaftarSheet("");
+        dlg.show();
+        if (Ui.motionOk(this)) {
+            sheet.setTranslationY(tinggi);
+            sheet.animate().translationY(0f).setDuration(280).setInterpolator(Ui.EASE).start();
+            sheetScrim.animate().alpha(1f).setDuration(280).setInterpolator(Ui.EASE).start();
+        } else {
+            sheetScrim.setAlpha(1f);
+        }
+    }
+
+    private android.graphics.drawable.GradientDrawable roundSheet(int warna, int radiusDp) {
+        android.graphics.drawable.GradientDrawable g = new android.graphics.drawable.GradientDrawable();
+        g.setColor(warna);
+        g.setCornerRadius(dp(radiusDp));
+        return g;
+    }
+
+    private void tutupSheetProfil() {
+        if (sheetDialog == null) return;
+        android.app.Dialog dlg = sheetDialog;
+        if (!Ui.motionOk(this) || sheetPanel == null) {
+            dlg.dismiss();
+            return;
+        }
+        sheetPanel.animate().translationY(sheetPanel.getHeight())
+                .setDuration(240).setInterpolator(Ui.EASE)
+                .withEndAction(dlg::dismiss).start();
+        if (sheetScrim != null) {
+            sheetScrim.animate().alpha(0f).setDuration(240).setInterpolator(Ui.EASE).start();
+        }
+    }
+
+    private void isiDaftarSheet(String kunci) {
+        if (sheetDaftar == null) return;
+        sheetDaftar.removeAllViews();
+        List<ProfileStore.Profile> all = ProfileStore.load(this);
+        List<ProfileStore.Profile> bangun = new ArrayList<>();
+        List<ProfileStore.Profile> tidur = new ArrayList<>();
+        for (ProfileStore.Profile p : all) {
+            if (!kunci.isEmpty() && !p.name.toLowerCase().contains(kunci)) continue;
+            if (HubState.isSleeping(this, p.slot)) tidur.add(p);
+            else bangun.add(p);
+        }
+        java.util.Comparator<ProfileStore.Profile> urut = (a, b) -> {
+            if (a.pinned != b.pinned) return a.pinned ? -1 : 1;
+            if (a.opened != b.opened) return Long.compare(b.opened, a.opened);
+            return a.name.compareToIgnoreCase(b.name);
+        };
+        bangun.sort(urut);
+        tidur.sort(urut);
+
+        // Hub row first, exactly like the Hub directory.
+        if (kunci.isEmpty() || "hub".contains(kunci)) {
+            sheetDaftar.addView(barisHubSheet());
+        }
+        sheetDaftar.addView(kepalaSectionSheet("BANGUN", bangun.size()));
+        if (bangun.isEmpty()) sheetDaftar.addView(catatanSheet(
+                kunci.isEmpty() ? "Semua profil sedang tidur." : "Tidak ada profil bangun yang cocok."));
+        for (ProfileStore.Profile p : bangun) sheetDaftar.addView(barisSheet(p, false));
+        sheetDaftar.addView(kepalaSectionSheet("TIDUR", tidur.size()));
+        if (tidur.isEmpty()) sheetDaftar.addView(catatanSheet(
+                kunci.isEmpty() ? "Belum ada profil yang tidur." : "Tidak ada profil tidur yang cocok."));
+        for (ProfileStore.Profile p : tidur) sheetDaftar.addView(barisSheet(p, true));
+    }
+
+    private TextView kepalaSectionSheet(String nama, int jumlah) {
+        TextView t = new TextView(this);
+        t.setText(nama + " · " + jumlah);
+        t.setTextSize(11f);
+        t.setTypeface(Fonts.mono(this));
+        t.setTextColor(0xFF9BA0A8);
+        t.setLetterSpacing(0.08f);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        lp.topMargin = dp(14);
+        lp.bottomMargin = dp(4);
+        t.setLayoutParams(lp);
+        return t;
+    }
+
+    private TextView catatanSheet(String teks) {
+        TextView t = new TextView(this);
+        t.setText(teks);
+        t.setTextSize(13f);
+        t.setTypeface(Fonts.body(this));
+        t.setTextColor(0xFF9BA0A8);
+        t.setPadding(dp(4), dp(8), dp(4), dp(8));
+        return t;
+    }
+
+    private View barisHubSheet() {
+        LinearLayout row = new LinearLayout(this);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        row.setBackground(Ui.press(0xFF22242A, 0xFF2A2D33, dp(16), 0));
+        row.setPadding(dp(12), 0, dp(12), 0);
+        LinearLayout.LayoutParams rlp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, dp(58));
+        rlp.topMargin = dp(6);
+        row.setLayoutParams(rlp);
+        FrameLayout ubin = new FrameLayout(this);
+        ubin.setBackground(roundSheet(0xFF2E3138, 12));
+        ubin.setLayoutParams(new LinearLayout.LayoutParams(dp(40), dp(40)));
+        ImageView gi = new ImageView(this);
+        gi.setImageResource(R.drawable.ic_paket_grid);
+        gi.setColorFilter(0xFFF2F2F5);
+        FrameLayout.LayoutParams gilp = new FrameLayout.LayoutParams(dp(20), dp(20));
+        gilp.gravity = Gravity.CENTER;
+        gi.setLayoutParams(gilp);
+        ubin.addView(gi);
+        row.addView(ubin);
+        TextView nm = new TextView(this);
+        nm.setText("Hub");
+        nm.setTextSize(14.5f);
+        nm.setTypeface(Fonts.bodySemibold(this));
+        nm.setTextColor(0xFFF2F2F5);
+        LinearLayout.LayoutParams nlp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+        nlp.leftMargin = dp(12);
+        nm.setLayoutParams(nlp);
+        row.addView(nm);
+        row.setOnClickListener(v -> {
+            Ui.haptic(v);
+            if (sheetDialog != null) sheetDialog.dismiss();
+            Intent i = new Intent(this, MainActivity.class);
+            i.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
+            startActivity(i);
+        });
+        return row;
+    }
+
+    private View barisSheet(ProfileStore.Profile p, boolean tidur) {
+        boolean aktif = p.slot == mySlotValue;
+        LinearLayout row = new LinearLayout(this);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        row.setBackground(Ui.press(0xFF22242A, 0xFF2A2D33, dp(16), 0));
+        row.setPadding(dp(12), 0, dp(10), 0);
+        LinearLayout.LayoutParams rlp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, dp(58));
+        rlp.topMargin = dp(6);
+        row.setLayoutParams(rlp);
+
+        row.addView(ubinProfilSheet(p, 40));
+
+        LinearLayout ident = new LinearLayout(this);
+        ident.setOrientation(LinearLayout.VERTICAL);
+        LinearLayout.LayoutParams ilp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+        ilp.leftMargin = dp(12);
+        ident.setLayoutParams(ilp);
+        TextView nm = new TextView(this);
+        nm.setText(p.name);
+        nm.setTextSize(14.5f);
+        nm.setTypeface(Fonts.bodySemibold(this));
+        nm.setTextColor(0xFFF2F2F5);
+        nm.setSingleLine(true);
+        nm.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        ident.addView(nm);
+        LinearLayout statusBaris = new LinearLayout(this);
+        statusBaris.setOrientation(LinearLayout.HORIZONTAL);
+        statusBaris.setGravity(Gravity.CENTER_VERTICAL);
+        View titik = new View(this);
+        android.graphics.drawable.GradientDrawable tg = new android.graphics.drawable.GradientDrawable();
+        tg.setShape(android.graphics.drawable.GradientDrawable.OVAL);
+        tg.setColor(tidur ? 0xFF8A8798 : 0xFF15B3DA);
+        titik.setBackground(tg);
+        statusBaris.addView(titik, new LinearLayout.LayoutParams(dp(7), dp(7)));
+        TextView st = new TextView(this);
+        st.setText(tidur ? "Tidur" : "Aktif");
+        st.setTextSize(11f);
+        st.setTypeface(Fonts.body(this));
+        st.setTextColor(0xFF9BA0A8);
+        LinearLayout.LayoutParams stlp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        stlp.leftMargin = dp(6);
+        st.setLayoutParams(stlp);
+        statusBaris.addView(st);
+        if (p.pinned) {
+            TextView pin = new TextView(this);
+            pin.setText("PIN");
+            pin.setTextSize(9.5f);
+            pin.setTypeface(Fonts.mono(this));
+            pin.setTextColor(0xFF15B3DA);
+            LinearLayout.LayoutParams plp2 = new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            plp2.leftMargin = dp(8);
+            pin.setLayoutParams(plp2);
+            statusBaris.addView(pin);
+        }
+        ident.addView(statusBaris);
+        row.addView(ident);
+
+        if (aktif) {
+            FrameLayout ckb = new FrameLayout(this);
+            android.graphics.drawable.GradientDrawable cg = new android.graphics.drawable.GradientDrawable();
+            cg.setShape(android.graphics.drawable.GradientDrawable.OVAL);
+            cg.setColor(NavBar.AKSEN);
+            ckb.setBackground(cg);
+            ckb.setLayoutParams(new LinearLayout.LayoutParams(dp(26), dp(26)));
+            ImageView ck = new ImageView(this);
+            ck.setImageResource(R.drawable.ic_paket_centang);
+            ck.setColorFilter(Color.WHITE);
+            FrameLayout.LayoutParams cklp = new FrameLayout.LayoutParams(dp(15), dp(15));
+            cklp.gravity = Gravity.CENTER;
+            ck.setLayoutParams(cklp);
+            ckb.addView(ck);
+            row.addView(ckb);
+        } else if (!tidur) {
+            ImageView x = new ImageView(this);
+            x.setImageResource(R.drawable.ic_x);
+            x.setColorFilter(0xFF9BA0A8);
+            x.setPadding(dp(9), dp(9), dp(9), dp(9));
+            x.setLayoutParams(new LinearLayout.LayoutParams(dp(38), dp(38)));
+            x.setOnClickListener(v -> {
+                Ui.haptic(v);
+                HubState.requestSleep(this, p.slot);
+                segarkanHitungSemua();
+                isiDaftarSheet("");
+            });
+            row.addView(x);
+        } else {
+            ImageView daya = new ImageView(this);
+            daya.setImageResource(R.drawable.ic_paket_daya);
+            daya.setColorFilter(0xFF9BA0A8);
+            daya.setPadding(dp(8), dp(8), dp(8), dp(8));
+            daya.setLayoutParams(new LinearLayout.LayoutParams(dp(38), dp(38)));
+            daya.setOnClickListener(v -> {
+                Ui.haptic(v);
+                pindahProfil(p);
+            });
+            row.addView(daya);
+        }
+
+        if (!aktif) {
+            row.setOnClickListener(v -> {
+                Ui.haptic(v);
+                pindahProfil(p);
+            });
+        }
+        return row;
+    }
+
+    private View ubinProfilSheet(ProfileStore.Profile p, int ukuranDp) {
+        FrameLayout box = new FrameLayout(this);
+        box.setLayoutParams(new LinearLayout.LayoutParams(dp(ukuranDp), dp(ukuranDp)));
+        android.graphics.Bitmap foto = null;
+        if (!p.photo.isEmpty()) {
+            java.io.File f = new java.io.File(
+                    new java.io.File(getFilesDir(), "profile_photos"), p.photo);
+            if (f.exists()) foto = android.graphics.BitmapFactory.decodeFile(f.getPath());
+        }
+        if (foto != null) {
+            ImageView iv = new ImageView(this);
+            iv.setImageBitmap(foto);
+            iv.setScaleType(ImageView.ScaleType.CENTER_CROP);
+            iv.setOutlineProvider(new android.view.ViewOutlineProvider() {
+                @Override public void getOutline(View v, android.graphics.Outline o) {
+                    o.setRoundRect(0, 0, v.getWidth(), v.getHeight(), dp(12));
+                }
+            });
+            iv.setClipToOutline(true);
+            box.addView(iv, new FrameLayout.LayoutParams(dp(ukuranDp), dp(ukuranDp)));
+        } else {
+            int warna = ProfileStore.AURA[Math.abs(p.color) % ProfileStore.AURA.length];
+            TextView av = new TextView(this);
+            av.setText(p.name.trim().isEmpty() ? "?" : p.name.trim().substring(0, 1).toUpperCase());
+            av.setTextColor(warna);
+            av.setTextSize(ukuranDp * 0.38f);
+            av.setTypeface(Fonts.bodySemibold(this));
+            av.setGravity(Gravity.CENTER);
+            android.graphics.drawable.GradientDrawable ac = new android.graphics.drawable.GradientDrawable();
+            ac.setColor((warna & 0x00FFFFFF) | 0x24000000);
+            ac.setCornerRadius(dp(12));
+            av.setBackground(ac);
+            box.addView(av, new FrameLayout.LayoutParams(dp(ukuranDp), dp(ukuranDp)));
+        }
+        return box;
+    }
+
+    private void pindahProfil(ProfileStore.Profile p) {
+        if (sheetDialog != null) sheetDialog.dismiss();
+        // Directory semantics, same as MainActivity.openProfile:
+        // opening wakes the profile and stamps it last-opened.
+        HubState.clearSleep(this, p.slot);
+        List<ProfileStore.Profile> all = ProfileStore.load(this);
+        for (ProfileStore.Profile x : all) {
+            if (x.slot == p.slot) x.opened = System.currentTimeMillis();
+        }
+        ProfileStore.save(this, all);
+        Intent i = new Intent(this, ProfileStore.activityClassForSlot(p.slot));
+        i.putExtra(EXTRA_PROFILE_ID, p.id);
+        i.putExtra(EXTRA_PROFILE_NAME, p.name);
+        i.putExtra(EXTRA_SLOT, p.slot);
+        i.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
+        startActivity(i);
+        overridePendingTransition(android.R.anim.fade_in, android.R.anim.fade_out);
     }
 
     private void showProgress(int p) {
