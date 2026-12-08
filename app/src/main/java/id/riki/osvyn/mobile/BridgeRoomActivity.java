@@ -88,11 +88,11 @@ public class BridgeRoomActivity extends TabDasar {
         if (nama == null) nama = "Chat";
         if (lawan == null) lawan = "";
 
+        Ui.terapkanGaya(this);
         terapkanTema();
         getWindow().setStatusBarColor(BG);
         getWindow().setNavigationBarColor(BG);
-        getWindow().getDecorView().setSystemUiVisibility(
-                darkTheme ? 0 : View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR);
+        getWindow().getDecorView().setSystemUiVisibility(Ui.visibilitasBilah(this));
 
         LinearLayout shell = new LinearLayout(this);
         shell.setOrientation(LinearLayout.VERTICAL);
@@ -148,7 +148,7 @@ public class BridgeRoomActivity extends TabDasar {
         shell.addView(pita);
 
         gulir = new ScrollView(this);
-        gulir.setBackgroundColor(BG);
+        gulir.setBackground(Ui.latar(this));
         gulir.setLayoutParams(new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
         kolom = new LinearLayout(this);
@@ -183,7 +183,7 @@ public class BridgeRoomActivity extends TabDasar {
         komposer.setPadding(dp(12), dp(10), dp(12), dp(10));
         LinearLayout tombolKlip = new LinearLayout(this);
         tombolKlip.setGravity(Gravity.CENTER);
-        tombolKlip.setBackground(round(darkTheme ? 0xFF1E1E24 : 0xFFF1F1F4, 999, 0));
+        tombolKlip.setBackground(round(GRAY_BG, 999, 0));
         LinearLayout.LayoutParams aklp = new LinearLayout.LayoutParams(dp(40), dp(40));
         aklp.rightMargin = dp(8);
         tombolKlip.setLayoutParams(aklp);
@@ -203,7 +203,7 @@ public class BridgeRoomActivity extends TabDasar {
         tulis.setTextColor(INK);
         tulis.setTextSize(14f);
         tulis.setTypeface(Fonts.regular(this));
-        tulis.setBackground(round(darkTheme ? 0xFF1E1E24 : 0xFFF1F1F4, 22, 0));
+        tulis.setBackground(round(GRAY_BG, 22, 0));
         tulis.setPadding(dp(16), dp(11), dp(16), dp(11));
         tulis.setMaxLines(4);
         tulis.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
@@ -390,7 +390,7 @@ public class BridgeRoomActivity extends TabDasar {
         LinearLayout gelembungTitik = new LinearLayout(this);
         gelembungTitik.setOrientation(LinearLayout.HORIZONTAL);
         gelembungTitik.setGravity(Gravity.CENTER_VERTICAL);
-        gelembungTitik.setBackground(round(darkTheme ? 0xFF1E1E24 : 0xFFFFFFFF, 16, GARIS));
+        gelembungTitik.setBackground(round(KARTU, 16, GARIS));
         gelembungTitik.setPadding(dp(12), dp(10), dp(12), dp(10));
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
@@ -484,7 +484,7 @@ public class BridgeRoomActivity extends TabDasar {
         TextView b = tv(teks, 14f, dariMaster ? Color.WHITE : INK, Fonts.regular(this));
         b.setLineSpacing(0, 1.35f);
         b.setBackground(round(dariMaster ? NavBar.AKSEN
-                : (darkTheme ? 0xFF1E1E24 : 0xFFFFFFFF), 16,
+                : (KARTU), 16,
                 dariMaster ? 0 : GARIS));
         b.setPadding(dp(13), dp(9), dp(13), dp(9));
         LinearLayout.LayoutParams glp = new LinearLayout.LayoutParams(
@@ -550,7 +550,7 @@ public class BridgeRoomActivity extends TabDasar {
         if (mime != null && mime.startsWith("video/")) return 0xFF7A6FD0;
         if (mime != null && (mime.contains("pdf") || mime.contains("word")
                 || mime.contains("document"))) return 0xFFC4553B;
-        return 0xFF15B3DA;
+        return Ui.AKSEN_ISI;
     }
 
     private LinearLayout bangunPanelLampiran() {
@@ -577,7 +577,7 @@ public class BridgeRoomActivity extends TabDasar {
         LinearLayout ubin = new LinearLayout(this);
         ubin.setOrientation(LinearLayout.VERTICAL);
         ubin.setGravity(Gravity.CENTER);
-        ubin.setBackground(round(darkTheme ? 0xFF1E1E24 : 0xFFF1F1F4, 24, 0));
+        ubin.setBackground(round(GRAY_BG, 24, 0));
         ubin.setPadding(dp(10), dp(12), dp(10), dp(10));
         LinearLayout.LayoutParams ulp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
         ulp.leftMargin = dp(4);
@@ -800,7 +800,7 @@ public class BridgeRoomActivity extends TabDasar {
         LinearLayout kartu = new LinearLayout(this);
         kartu.setOrientation(LinearLayout.HORIZONTAL);
         kartu.setGravity(Gravity.CENTER_VERTICAL);
-        kartu.setBackground(round(darkTheme ? 0xFF1E1E24 : 0xFFF7F7F9, 16, 0));
+        kartu.setBackground(round(KARTU_LEMBUT, 16, 0));
         kartu.setPadding(dp(8), dp(8), dp(4), dp(8));
         LinearLayout.LayoutParams klp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
         klp.leftMargin = dp(3);

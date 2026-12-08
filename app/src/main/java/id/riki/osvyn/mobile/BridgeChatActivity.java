@@ -173,7 +173,7 @@ public class BridgeChatActivity extends TabDasar {
         LinearLayout row = new LinearLayout(this);
         row.setOrientation(LinearLayout.HORIZONTAL);
         row.setGravity(Gravity.CENTER_VERTICAL);
-        row.setBackground(Ui.press(PANEL, darkTheme ? 0xFF1E1E24 : 0xFFF4F4F7, dp(14), GARIS));
+        row.setBackground(Ui.press(PANEL, TEKAN, dp(14), GARIS));
         row.setPadding(dp(12), dp(12), dp(12), dp(12));
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);

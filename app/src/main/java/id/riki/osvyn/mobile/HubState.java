@@ -73,6 +73,19 @@ public final class HubState {
         save(ctx, p);
     }
 
+    /**
+     * Several keys in ONE atomic save (1.8.2 theme migration): the
+     * new value and its version marker must land together, so no
+     * reader ever sees one without the other.
+     */
+    static synchronized void setBanyak(Context ctx, String... kunciNilai) {
+        Properties p = load(ctx);
+        for (int i = 0; i + 1 < kunciNilai.length; i += 2) {
+            p.setProperty(kunciNilai[i], kunciNilai[i + 1]);
+        }
+        save(ctx, p);
+    }
+
     static boolean getBool(Context ctx, String key) {
         return "1".equals(get(ctx, key, "0"));
     }

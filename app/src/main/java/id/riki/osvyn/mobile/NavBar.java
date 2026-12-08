@@ -38,7 +38,9 @@ public final class NavBar {
             AktivitasActivity.class, KonektorActivity.class,
             LainnyaActivity.class};
 
-    public static final int AKSEN = 0xFF2B6FF2;
+    /** The primary action blue; the same value as Ui.AKSEN_UTAMA,
+     *  kept under this name because half the app references it. */
+    public static final int AKSEN = Ui.AKSEN_UTAMA;
 
     private NavBar() {
     }
@@ -48,10 +50,13 @@ public final class NavBar {
     }
 
     public static View buat(Activity act, int aktif) {
-        boolean gelap = Ui.darkAktif(act);
-        int latar = gelap ? 0xFF17171C : 0xFFFFFFFF;
-        int tintaRedup = gelap ? 0xFF83878F : 0xFF8A8F98;
-        int garis = gelap ? 0xFF26262E : 0xFFE2E2E8;
+        // 1.8.2: the bar follows the resolver like every surface:
+        // PANEL ground with the GARIS hairline on top (VD lock for
+        // the bottom bar in all three themes).
+        Ui.Palet p = Ui.palet(act);
+        int latar = p.panel;
+        int tintaRedup = p.navRedup;
+        int garis = p.garis;
 
         LinearLayout bar = new LinearLayout(act);
         bar.setOrientation(LinearLayout.VERTICAL);

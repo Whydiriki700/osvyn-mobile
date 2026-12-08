@@ -111,6 +111,26 @@ public abstract class BaseProfileActivity extends Activity {
     private View sheetPanel;
     private View sheetScrim;
 
+    // Paket tema (1.8.2): this chrome was hard dark in every theme.
+    // It now reads the one resolver in Ui; the view references below
+    // let onResume re-apply the palette when the theme changed
+    // while this activity sat in the back stack (a dark bar or
+    // sheet over a KRIM app is exactly the leftover surface the
+    // package forbids). The sheet itself is rebuilt from the
+    // palette on every open, so it never goes stale.
+    private Ui.Palet palet;
+    private int temaTerpasang = -1;
+    private LinearLayout kromRoot;
+    private LinearLayout kromBar;
+    private android.graphics.drawable.GradientDrawable sprDrawable;
+    private android.graphics.drawable.GradientDrawable snmDrawable;
+    private ImageView gridIcon;
+    private TextView semuaLabel;
+    private ImageView chevIcon;
+    private TextView hubTab;
+    private TextView plusTab;
+    private TextView reloadTab;
+
     /** Desktop Chrome UA: muse.ai serves Osvyn desktop a full layout;
      *  its mobile layout is what left artifact panels blank in testing. */
     static final String DESKTOP_UA =
@@ -227,13 +247,17 @@ public abstract class BaseProfileActivity extends Activity {
 
     @SuppressLint("SetJavaScriptEnabled")
     private void buildUi(String profileName, int slot) {
-        getWindow().setStatusBarColor(0xFF101014);
-        getWindow().setNavigationBarColor(0xFF101014);
-        getWindow().getDecorView().setSystemUiVisibility(0);
+        Ui.terapkanGaya(this);
+        palet = Ui.palet(this);
+        temaTerpasang = palet.tema;
+        getWindow().setStatusBarColor(palet.bg);
+        getWindow().setNavigationBarColor(palet.bg);
+        getWindow().getDecorView().setSystemUiVisibility(Ui.visibilitasBilah(this));
 
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
-        root.setBackgroundColor(0xFF101014);
+        root.setBackgroundColor(palet.bg);
+        kromRoot = root;
 
         // Paket poles (Master, 8 Dec 2026, Varian B terkunci): the
         // sliding pill bar is gone. A FIXED bar that never scrolls
@@ -245,10 +269,12 @@ public abstract class BaseProfileActivity extends Activity {
         LinearLayout bar = new LinearLayout(this);
         bar.setOrientation(LinearLayout.HORIZONTAL);
         bar.setGravity(Gravity.CENTER_VERTICAL);
-        bar.setBackgroundColor(0xFF101014);
+        bar.setBackgroundColor(palet.bg);
         bar.setPadding(dp(12), dp(8), dp(12), dp(8));
+        kromBar = bar;
 
         TextView hub = tab("Hub", false, false);
+        hubTab = hub;
         hub.setOnClickListener(v -> {
             Ui.haptic(v);
             // Straight to the Hub in one tap, however deep the profile
@@ -265,9 +291,11 @@ public abstract class BaseProfileActivity extends Activity {
         semua.setGravity(Gravity.CENTER_VERTICAL);
         android.graphics.drawable.StateListDrawable sbg = new android.graphics.drawable.StateListDrawable();
         android.graphics.drawable.GradientDrawable spr = new android.graphics.drawable.GradientDrawable();
-        spr.setColor(0xFF2C2C36); spr.setCornerRadius(dp(999));
+        spr.setColor(palet.pillTekan); spr.setCornerRadius(dp(999));
         android.graphics.drawable.GradientDrawable snm = new android.graphics.drawable.GradientDrawable();
-        snm.setColor(0xFF1B1B21); snm.setCornerRadius(dp(999));
+        snm.setColor(palet.pillNormal); snm.setCornerRadius(dp(999));
+        sprDrawable = spr;
+        snmDrawable = snm;
         sbg.addState(new int[]{android.R.attr.state_pressed}, spr);
         sbg.addState(new int[]{}, snm);
         semua.setBackground(sbg);
@@ -278,14 +306,16 @@ public abstract class BaseProfileActivity extends Activity {
         semua.setLayoutParams(slp);
         ImageView grid = new ImageView(this);
         grid.setImageResource(R.drawable.ic_paket_grid);
-        grid.setColorFilter(0xFFB9B6C4);
+        grid.setColorFilter(palet.inkBar2);
         grid.setLayoutParams(new LinearLayout.LayoutParams(dp(17), dp(17)));
+        gridIcon = grid;
         semua.addView(grid);
         TextView semuaLabel = new TextView(this);
         semuaLabel.setText("Semua profil");
         semuaLabel.setTextSize(13.5f);
         semuaLabel.setTypeface(Fonts.display(this));
-        semuaLabel.setTextColor(0xFFE8E6DF);
+        semuaLabel.setTextColor(palet.inkBar);
+        this.semuaLabel = semuaLabel;
         semuaLabel.setSingleLine(true);
         LinearLayout.LayoutParams llp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
@@ -295,7 +325,7 @@ public abstract class BaseProfileActivity extends Activity {
         semuaHitung = new TextView(this);
         semuaHitung.setTextSize(10.5f);
         semuaHitung.setTypeface(Fonts.mono(this));
-        semuaHitung.setTextColor(0xFF8A8798);
+        semuaHitung.setTextColor(palet.inkBar3);
         semuaHitung.setSingleLine(true);
         LinearLayout.LayoutParams hlp2 = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
@@ -304,7 +334,8 @@ public abstract class BaseProfileActivity extends Activity {
         semua.addView(semuaHitung);
         ImageView chev = new ImageView(this);
         chev.setImageResource(R.drawable.ic_paket_chevron);
-        chev.setColorFilter(0xFF8A8798);
+        chev.setColorFilter(palet.inkBar3);
+        chevIcon = chev;
         LinearLayout.LayoutParams chlp2 = new LinearLayout.LayoutParams(dp(15), dp(15));
         chlp2.leftMargin = dp(6);
         chev.setLayoutParams(chlp2);
@@ -323,6 +354,7 @@ public abstract class BaseProfileActivity extends Activity {
         bar.addView(semua);
 
         TextView plus = tab("+", false, false);
+        plusTab = plus;
         plus.setTextSize(16);
         plus.setOnClickListener(v -> {
             Ui.haptic(v);
@@ -334,6 +366,7 @@ public abstract class BaseProfileActivity extends Activity {
         bar.addView(plus);
 
         TextView reload = tab("↻", false, false);
+        reloadTab = reload;
         reload.setOnClickListener(v -> {
             Ui.haptic(v);
             slept = false;
@@ -348,11 +381,11 @@ public abstract class BaseProfileActivity extends Activity {
         // width eases between progress values on the locked curve,
         // instead of the stock ProgressBar's stepped jumps.
         progressTrack = new FrameLayout(this);
-        progressTrack.setBackgroundColor(0xFF26262E);
+        progressTrack.setBackgroundColor(palet.garis);
         progressTrack.setLayoutParams(new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, dp(3)));
         progressFill = new View(this);
-        progressFill.setBackgroundColor(0xFF15B3DA);
+        progressFill.setBackgroundColor(Ui.AKSEN_ISI);
         progressTrack.addView(progressFill, new FrameLayout.LayoutParams(0, FrameLayout.LayoutParams.MATCH_PARENT));
         root.addView(progressTrack);
 
@@ -505,23 +538,23 @@ public abstract class BaseProfileActivity extends Activity {
                 closePopup();
                 LinearLayout box = new LinearLayout(BaseProfileActivity.this);
                 box.setOrientation(LinearLayout.VERTICAL);
-                box.setBackgroundColor(0xFFFFFFFF);
+                box.setBackgroundColor(palet.panel);
 
                 LinearLayout pbar = new LinearLayout(BaseProfileActivity.this);
                 pbar.setOrientation(LinearLayout.HORIZONTAL);
                 pbar.setGravity(Gravity.CENTER_VERTICAL);
-                pbar.setBackgroundColor(0xFF101014);
+                pbar.setBackgroundColor(palet.bg);
                 pbar.setPadding(dp(14), dp(8), dp(8), dp(8));
                 TextView ptitle = new TextView(BaseProfileActivity.this);
                 ptitle.setText("Muse window");
-                ptitle.setTextColor(0xFFE8E6DF);
+                ptitle.setTextColor(palet.inkBar);
                 ptitle.setTextSize(13.5f);
                 ptitle.setLayoutParams(new LinearLayout.LayoutParams(
                         0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
                 pbar.addView(ptitle);
                 TextView pclose = new TextView(BaseProfileActivity.this);
                 pclose.setText("✕");
-                pclose.setTextColor(0xFFE8E6DF);
+                pclose.setTextColor(palet.inkBar);
                 pclose.setTextSize(16);
                 pclose.setPadding(dp(12), dp(4), dp(12), dp(4));
                 pclose.setOnClickListener(v -> closePopup());
@@ -669,26 +702,9 @@ public abstract class BaseProfileActivity extends Activity {
         if (active && Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
             t.setElevation(dp(3));
         }
-        t.setTextColor(active ? 0xFF141419 : 0xFFB9B6C4);
         t.setSingleLine(true);
-        android.graphics.drawable.StateListDrawable bg = new android.graphics.drawable.StateListDrawable();
-        android.graphics.drawable.GradientDrawable pressed = new android.graphics.drawable.GradientDrawable();
-        pressed.setColor(active ? 0xFFD8D5CC : 0xFF2C2C36);
-        pressed.setCornerRadius(dp(999));
-        pressed.setStroke(dp(1), active ? 0xFFD8D5CC : 0xFF33333D);
-        android.graphics.drawable.GradientDrawable normal = new android.graphics.drawable.GradientDrawable();
-        normal.setColor(active ? 0xFFE8E6DF : 0xFF1B1B21);
-        normal.setCornerRadius(dp(999));
-        normal.setStroke(dp(1), active ? 0xFFE8E6DF : 0xFF26262E);
-        bg.addState(new int[]{android.R.attr.state_pressed}, pressed);
-        bg.addState(new int[]{}, normal);
-        t.setBackground(bg);
+        pasangLatarTab(t, active, awake, withDot);
         if (withDot) {
-            android.graphics.drawable.GradientDrawable dot = new android.graphics.drawable.GradientDrawable();
-            dot.setShape(android.graphics.drawable.GradientDrawable.OVAL);
-            dot.setColor(awake ? 0xFF15B3DA : 0xFF8A8798);
-            dot.setBounds(0, 0, dp(8), dp(8));
-            t.setCompoundDrawables(dot, null, null, null);
             t.setCompoundDrawablePadding(dp(8));
             t.setPadding(dp(14), dp(7), dp(18), dp(7));
         } else {
@@ -699,6 +715,57 @@ public abstract class BaseProfileActivity extends Activity {
         lp.rightMargin = dp(8);
         t.setLayoutParams(lp);
         return t;
+    }
+
+    /**
+     * The pill colours of one bar tab, from the palette. Split out
+     * of tab() so onResume can repaint the standing tabs after a
+     * theme change without rebuilding the bar.
+     */
+    private void pasangLatarTab(TextView t, boolean active, boolean awake, boolean withDot) {
+        t.setTextColor(active ? palet.pillAktifTeks : palet.pillNormalTeks);
+        android.graphics.drawable.StateListDrawable bg = new android.graphics.drawable.StateListDrawable();
+        android.graphics.drawable.GradientDrawable pressed = new android.graphics.drawable.GradientDrawable();
+        pressed.setColor(active ? palet.pillAktifTekan : palet.pillTekan);
+        pressed.setCornerRadius(dp(999));
+        pressed.setStroke(dp(1), active ? palet.pillAktifStroke : palet.pillTekanStroke);
+        android.graphics.drawable.GradientDrawable normal = new android.graphics.drawable.GradientDrawable();
+        normal.setColor(active ? palet.pillAktif : palet.pillNormal);
+        normal.setCornerRadius(dp(999));
+        normal.setStroke(dp(1), active ? palet.pillAktifStroke : palet.pillNormalStroke);
+        bg.addState(new int[]{android.R.attr.state_pressed}, pressed);
+        bg.addState(new int[]{}, normal);
+        t.setBackground(bg);
+        if (withDot) {
+            android.graphics.drawable.GradientDrawable dot = new android.graphics.drawable.GradientDrawable();
+            dot.setShape(android.graphics.drawable.GradientDrawable.OVAL);
+            dot.setColor(awake ? Ui.AKSEN_ISI : Ui.ABU_TIDUR);
+            dot.setBounds(0, 0, dp(8), dp(8));
+            t.setCompoundDrawables(dot, null, null, null);
+        }
+    }
+
+    /**
+     * Re-applies the current palette to the standing chrome (window,
+     * bar, Semua profil button, tabs, progress line) after the
+     * theme changed while this activity was in the back stack.
+     */
+    private void segarkanWarnaKrom() {
+        getWindow().setStatusBarColor(palet.bg);
+        getWindow().setNavigationBarColor(palet.bg);
+        getWindow().getDecorView().setSystemUiVisibility(Ui.visibilitasBilah(this));
+        if (kromRoot != null) kromRoot.setBackgroundColor(palet.bg);
+        if (kromBar != null) kromBar.setBackgroundColor(palet.bg);
+        if (sprDrawable != null) sprDrawable.setColor(palet.pillTekan);
+        if (snmDrawable != null) snmDrawable.setColor(palet.pillNormal);
+        if (gridIcon != null) gridIcon.setColorFilter(palet.inkBar2);
+        if (semuaLabel != null) semuaLabel.setTextColor(palet.inkBar);
+        if (semuaHitung != null) semuaHitung.setTextColor(palet.inkBar3);
+        if (chevIcon != null) chevIcon.setColorFilter(palet.inkBar3);
+        if (hubTab != null) pasangLatarTab(hubTab, false, false, false);
+        if (plusTab != null) pasangLatarTab(plusTab, false, false, false);
+        if (reloadTab != null) pasangLatarTab(reloadTab, false, false, false);
+        if (progressTrack != null) progressTrack.setBackgroundColor(palet.garis);
     }
 
     // ---------- Paket poles: sheet direktori profil (Varian B) ----------
@@ -729,7 +796,7 @@ public abstract class BaseProfileActivity extends Activity {
         LinearLayout sheet = new LinearLayout(this);
         sheet.setOrientation(LinearLayout.VERTICAL);
         android.graphics.drawable.GradientDrawable sbgd = new android.graphics.drawable.GradientDrawable();
-        sbgd.setColor(0xFF1A1C20);
+        sbgd.setColor(palet.sheetBg);
         sbgd.setCornerRadii(new float[]{dp(28), dp(28), dp(28), dp(28), 0, 0, 0, 0});
         sheet.setBackground(sbgd);
         sheet.setPadding(dp(20), dp(10), dp(20), dp(14));
@@ -743,7 +810,7 @@ public abstract class BaseProfileActivity extends Activity {
 
         View handle = new View(this);
         android.graphics.drawable.GradientDrawable hg = new android.graphics.drawable.GradientDrawable();
-        hg.setColor(0xFF3A3D44); hg.setCornerRadius(dp(999));
+        hg.setColor((palet.ink3 & 0x00FFFFFF) | 0x8C000000); hg.setCornerRadius(dp(999));
         handle.setBackground(hg);
         LinearLayout.LayoutParams hlp = new LinearLayout.LayoutParams(dp(40), dp(4));
         hlp.gravity = Gravity.CENTER_HORIZONTAL;
@@ -758,12 +825,12 @@ public abstract class BaseProfileActivity extends Activity {
         judul.setText("Semua profil");
         judul.setTextSize(17f);
         judul.setTypeface(Fonts.display(this));
-        judul.setTextColor(0xFFF2F2F5);
+        judul.setTextColor(palet.ink);
         judul.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
         kepala.addView(judul);
         ImageView tutup = new ImageView(this);
         tutup.setImageResource(R.drawable.ic_x);
-        tutup.setColorFilter(0xFF9BA0A8);
+        tutup.setColorFilter(palet.ink3);
         tutup.setPadding(dp(8), dp(8), dp(8), dp(8));
         tutup.setLayoutParams(new LinearLayout.LayoutParams(dp(36), dp(36)));
         tutup.setOnClickListener(v -> {
@@ -777,7 +844,7 @@ public abstract class BaseProfileActivity extends Activity {
         LinearLayout cariBox = new LinearLayout(this);
         cariBox.setOrientation(LinearLayout.HORIZONTAL);
         cariBox.setGravity(Gravity.CENTER_VERTICAL);
-        cariBox.setBackground(roundSheet(0xFF22242A, 16));
+        cariBox.setBackground(roundSheet(palet.sheetIsi, 16));
         cariBox.setPadding(dp(12), 0, dp(12), 0);
         LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, dp(46));
@@ -786,13 +853,13 @@ public abstract class BaseProfileActivity extends Activity {
         cariBox.setLayoutParams(clp);
         ImageView icCari = new ImageView(this);
         icCari.setImageResource(R.drawable.ic_paket_cari);
-        icCari.setColorFilter(0xFF9BA0A8);
+        icCari.setColorFilter(palet.ink3);
         icCari.setLayoutParams(new LinearLayout.LayoutParams(dp(18), dp(18)));
         cariBox.addView(icCari);
         EditText cari = new EditText(this);
         cari.setHint("Cari profil");
-        cari.setHintTextColor(0xFF6E7278);
-        cari.setTextColor(0xFFF2F2F5);
+        cari.setHintTextColor(palet.ink3);
+        cari.setTextColor(palet.ink);
         cari.setTextSize(14f);
         cari.setTypeface(Fonts.body(this));
         cari.setBackground(null);
@@ -900,7 +967,7 @@ public abstract class BaseProfileActivity extends Activity {
         t.setText(nama + " · " + jumlah);
         t.setTextSize(11f);
         t.setTypeface(Fonts.mono(this));
-        t.setTextColor(0xFF9BA0A8);
+        t.setTextColor(palet.ink3);
         t.setLetterSpacing(0.08f);
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
@@ -915,7 +982,7 @@ public abstract class BaseProfileActivity extends Activity {
         t.setText(teks);
         t.setTextSize(13f);
         t.setTypeface(Fonts.body(this));
-        t.setTextColor(0xFF9BA0A8);
+        t.setTextColor(palet.ink3);
         t.setPadding(dp(4), dp(8), dp(4), dp(8));
         return t;
     }
@@ -924,18 +991,18 @@ public abstract class BaseProfileActivity extends Activity {
         LinearLayout row = new LinearLayout(this);
         row.setOrientation(LinearLayout.HORIZONTAL);
         row.setGravity(Gravity.CENTER_VERTICAL);
-        row.setBackground(Ui.press(0xFF22242A, 0xFF2A2D33, dp(16), 0));
+        row.setBackground(Ui.press(palet.panel, palet.tekan, dp(16), 0));
         row.setPadding(dp(12), 0, dp(12), 0);
         LinearLayout.LayoutParams rlp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, dp(58));
         rlp.topMargin = dp(6);
         row.setLayoutParams(rlp);
         FrameLayout ubin = new FrameLayout(this);
-        ubin.setBackground(roundSheet(0xFF2E3138, 12));
+        ubin.setBackground(roundSheet(palet.sheetUbin, 12));
         ubin.setLayoutParams(new LinearLayout.LayoutParams(dp(40), dp(40)));
         ImageView gi = new ImageView(this);
         gi.setImageResource(R.drawable.ic_paket_grid);
-        gi.setColorFilter(0xFFF2F2F5);
+        gi.setColorFilter(palet.ink);
         FrameLayout.LayoutParams gilp = new FrameLayout.LayoutParams(dp(20), dp(20));
         gilp.gravity = Gravity.CENTER;
         gi.setLayoutParams(gilp);
@@ -945,7 +1012,7 @@ public abstract class BaseProfileActivity extends Activity {
         nm.setText("Hub");
         nm.setTextSize(14.5f);
         nm.setTypeface(Fonts.bodySemibold(this));
-        nm.setTextColor(0xFFF2F2F5);
+        nm.setTextColor(palet.ink);
         LinearLayout.LayoutParams nlp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
         nlp.leftMargin = dp(12);
         nm.setLayoutParams(nlp);
@@ -965,7 +1032,7 @@ public abstract class BaseProfileActivity extends Activity {
         LinearLayout row = new LinearLayout(this);
         row.setOrientation(LinearLayout.HORIZONTAL);
         row.setGravity(Gravity.CENTER_VERTICAL);
-        row.setBackground(Ui.press(0xFF22242A, 0xFF2A2D33, dp(16), 0));
+        row.setBackground(Ui.press(palet.panel, palet.tekan, dp(16), 0));
         row.setPadding(dp(12), 0, dp(10), 0);
         LinearLayout.LayoutParams rlp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, dp(58));
@@ -983,7 +1050,7 @@ public abstract class BaseProfileActivity extends Activity {
         nm.setText(p.name);
         nm.setTextSize(14.5f);
         nm.setTypeface(Fonts.bodySemibold(this));
-        nm.setTextColor(0xFFF2F2F5);
+        nm.setTextColor(palet.ink);
         nm.setSingleLine(true);
         nm.setEllipsize(android.text.TextUtils.TruncateAt.END);
         ident.addView(nm);
@@ -993,14 +1060,14 @@ public abstract class BaseProfileActivity extends Activity {
         View titik = new View(this);
         android.graphics.drawable.GradientDrawable tg = new android.graphics.drawable.GradientDrawable();
         tg.setShape(android.graphics.drawable.GradientDrawable.OVAL);
-        tg.setColor(tidur ? 0xFF8A8798 : 0xFF15B3DA);
+        tg.setColor(tidur ? Ui.ABU_TIDUR : Ui.AKSEN_ISI);
         titik.setBackground(tg);
         statusBaris.addView(titik, new LinearLayout.LayoutParams(dp(7), dp(7)));
         TextView st = new TextView(this);
         st.setText(tidur ? "Tidur" : "Aktif");
         st.setTextSize(11f);
         st.setTypeface(Fonts.body(this));
-        st.setTextColor(0xFF9BA0A8);
+        st.setTextColor(palet.ink3);
         LinearLayout.LayoutParams stlp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         stlp.leftMargin = dp(6);
@@ -1011,7 +1078,7 @@ public abstract class BaseProfileActivity extends Activity {
             pin.setText("PIN");
             pin.setTextSize(9.5f);
             pin.setTypeface(Fonts.mono(this));
-            pin.setTextColor(0xFF15B3DA);
+            pin.setTextColor(palet.aksenGores);
             LinearLayout.LayoutParams plp2 = new LinearLayout.LayoutParams(
                     ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
             plp2.leftMargin = dp(8);
@@ -1022,24 +1089,13 @@ public abstract class BaseProfileActivity extends Activity {
         row.addView(ident);
 
         if (aktif) {
-            FrameLayout ckb = new FrameLayout(this);
-            android.graphics.drawable.GradientDrawable cg = new android.graphics.drawable.GradientDrawable();
-            cg.setShape(android.graphics.drawable.GradientDrawable.OVAL);
-            cg.setColor(NavBar.AKSEN);
-            ckb.setBackground(cg);
+            FrameLayout ckb = Ui.lencanaCentang(this, 26, 15, 0, 0);
             ckb.setLayoutParams(new LinearLayout.LayoutParams(dp(26), dp(26)));
-            ImageView ck = new ImageView(this);
-            ck.setImageResource(R.drawable.ic_paket_centang);
-            ck.setColorFilter(Color.WHITE);
-            FrameLayout.LayoutParams cklp = new FrameLayout.LayoutParams(dp(15), dp(15));
-            cklp.gravity = Gravity.CENTER;
-            ck.setLayoutParams(cklp);
-            ckb.addView(ck);
             row.addView(ckb);
         } else if (!tidur) {
             ImageView x = new ImageView(this);
             x.setImageResource(R.drawable.ic_x);
-            x.setColorFilter(0xFF9BA0A8);
+            x.setColorFilter(palet.ink3);
             x.setPadding(dp(9), dp(9), dp(9), dp(9));
             x.setLayoutParams(new LinearLayout.LayoutParams(dp(38), dp(38)));
             x.setOnClickListener(v -> {
@@ -1052,7 +1108,7 @@ public abstract class BaseProfileActivity extends Activity {
         } else {
             ImageView daya = new ImageView(this);
             daya.setImageResource(R.drawable.ic_paket_daya);
-            daya.setColorFilter(0xFF9BA0A8);
+            daya.setColorFilter(palet.ink3);
             daya.setPadding(dp(8), dp(8), dp(8), dp(8));
             daya.setLayoutParams(new LinearLayout.LayoutParams(dp(38), dp(38)));
             daya.setOnClickListener(v -> {
@@ -1748,7 +1804,7 @@ public abstract class BaseProfileActivity extends Activity {
         hidePageError();
         failedUrl = url;
         FrameLayout box = new FrameLayout(this);
-        box.setBackgroundColor(0xFF101014);
+        box.setBackgroundColor(palet.bg);
 
         LinearLayout col = new LinearLayout(this);
         col.setOrientation(LinearLayout.VERTICAL);
@@ -1761,7 +1817,7 @@ public abstract class BaseProfileActivity extends Activity {
 
         TextView title = new TextView(this);
         title.setText("This page could not be loaded");
-        title.setTextColor(0xFFE8E6DF);
+        title.setTextColor(palet.inkBar);
         title.setTextSize(17);
         title.setTypeface(Fonts.semibold(this));
         title.setGravity(Gravity.CENTER);
@@ -1776,7 +1832,7 @@ public abstract class BaseProfileActivity extends Activity {
         TextView sub = new TextView(this);
         sub.setText((desc == null ? "Connection problem" : desc)
                 + (host.isEmpty() ? "" : "\n" + host));
-        sub.setTextColor(0xFFB9B6C4);
+        sub.setTextColor(palet.inkBar2);
         sub.setTextSize(13);
         sub.setGravity(Gravity.CENTER);
         LinearLayout.LayoutParams slp = new LinearLayout.LayoutParams(
@@ -1801,7 +1857,7 @@ public abstract class BaseProfileActivity extends Activity {
         retry.setTypeface(Fonts.semibold(this));
         android.graphics.drawable.GradientDrawable rbg =
                 new android.graphics.drawable.GradientDrawable();
-        rbg.setColor(0xFF2B6FF2);
+        rbg.setColor(Ui.AKSEN_UTAMA);
         rbg.setCornerRadius(dp(10));
         retry.setBackground(rbg);
         retry.setPadding(dp(20), dp(11), dp(20), dp(11));
@@ -1814,13 +1870,13 @@ public abstract class BaseProfileActivity extends Activity {
 
         TextView back = new TextView(this);
         back.setText("Back to Muse");
-        back.setTextColor(0xFFE8E6DF);
+        back.setTextColor(palet.inkBar);
         back.setTextSize(14);
         back.setTypeface(Fonts.semibold(this));
         android.graphics.drawable.GradientDrawable bbg =
                 new android.graphics.drawable.GradientDrawable();
-        bbg.setColor(0xFF1B1B21);
-        bbg.setStroke(dp(1), 0xFF26262E);
+        bbg.setColor(palet.pillNormal);
+        bbg.setStroke(dp(1), palet.pillNormalStroke);
         bbg.setCornerRadius(dp(10));
         back.setBackground(bbg);
         back.setPadding(dp(20), dp(11), dp(20), dp(11));
@@ -1857,12 +1913,12 @@ public abstract class BaseProfileActivity extends Activity {
         bar.setTag("osvyn_popup_error");
         bar.setOrientation(LinearLayout.HORIZONTAL);
         bar.setGravity(Gravity.CENTER_VERTICAL);
-        bar.setBackgroundColor(0xFF1B1B21);
+        bar.setBackgroundColor(palet.pillNormal);
         bar.setPadding(dp(14), dp(9), dp(8), dp(9));
 
         TextView msg = new TextView(this);
         msg.setText("Page failed to load: " + (desc == null ? "connection problem" : desc));
-        msg.setTextColor(0xFFE8E6DF);
+        msg.setTextColor(palet.inkBar);
         msg.setTextSize(12.5f);
         msg.setMaxLines(2);
         bar.addView(msg, new LinearLayout.LayoutParams(
@@ -1870,7 +1926,7 @@ public abstract class BaseProfileActivity extends Activity {
 
         TextView retry = new TextView(this);
         retry.setText("Try again");
-        retry.setTextColor(0xFF7FB0FF);
+        retry.setTextColor(palet.tautanBar);
         retry.setTextSize(13);
         retry.setTypeface(Fonts.semibold(this));
         retry.setPadding(dp(12), dp(6), dp(12), dp(6));
@@ -2192,6 +2248,18 @@ public abstract class BaseProfileActivity extends Activity {
         // after a long backgrounding, not only Splash at cold start.
         if (!LockGate.enforceIfNeeded(this)) {
             HubState.noteLockForeground(this);
+        }
+        // Theme re-read (1.8.2): if the theme changed in Settings
+        // while this profile sat in the back stack, repaint the
+        // standing chrome from the new palette; an open directory
+        // sheet closes so it reopens in the new theme instead of
+        // floating stale over the recoloured app.
+        int temaKini = Ui.tema(this);
+        if (temaTerpasang != -1 && temaKini != temaTerpasang) {
+            temaTerpasang = temaKini;
+            palet = Ui.palet(this);
+            segarkanWarnaKrom();
+            if (sheetDialog != null && sheetDialog.isShowing()) sheetDialog.dismiss();
         }
         inForeground = true;
         // Foreground again: Call Mode no longer applies to this

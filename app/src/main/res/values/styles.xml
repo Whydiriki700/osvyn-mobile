@@ -10,4 +10,37 @@
         <item name="android:textColorPrimary">#101014</item>
         <item name="android:textColorSecondary">#83878F</item>
     </style>
+
+    <!-- 1.8.2 theme package: one window style per named theme,
+         chosen at runtime by Ui.terapkanGaya() before setContentView
+         so the system's first frame already matches the theme (no
+         white flash opening a HITAM app). Values are the VD-locked
+         palette tokens; AppTheme above stays as the manifest
+         default for the system's starting window. -->
+    <style name="AppThemeHitam" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">#0F1013</item>
+        <item name="android:statusBarColor">#0F1013</item>
+        <item name="android:navigationBarColor">#0F1013</item>
+        <item name="android:colorAccent">#2B6FF2</item>
+        <item name="android:textColorPrimary">#F4F4F6</item>
+        <item name="android:textColorSecondary">#83878F</item>
+    </style>
+
+    <style name="AppThemePutih" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">#EEF0F3</item>
+        <item name="android:statusBarColor">#EEF0F3</item>
+        <item name="android:navigationBarColor">#EEF0F3</item>
+        <item name="android:colorAccent">#2B6FF2</item>
+        <item name="android:textColorPrimary">#101014</item>
+        <item name="android:textColorSecondary">#83878F</item>
+    </style>
+
+    <style name="AppThemeKrim" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">#F3EDE1</item>
+        <item name="android:statusBarColor">#F3EDE1</item>
+        <item name="android:navigationBarColor">#F3EDE1</item>
+        <item name="android:colorAccent">#2B6FF2</item>
+        <item name="android:textColorPrimary">#231E14</item>
+        <item name="android:textColorSecondary">#7D7561</item>
+    </style>
 </resources>

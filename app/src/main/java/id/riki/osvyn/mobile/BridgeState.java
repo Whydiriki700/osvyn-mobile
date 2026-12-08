@@ -18,13 +18,24 @@ public final class BridgeState {
 
     // ---------- theme ----------
 
-    /** 0 = follow the phone, 1 = Gelap, 2 = Terang. */
+    /**
+     * Raw stored value. Since 1.8.2 the value space is Ui's
+     * (1 = HITAM, 2 = PUTIH, 3 = KRIM) once tema.versi = 2 is
+     * stored; before that it is the 1.8.0 space (0 = follow the
+     * phone, 1 = Gelap, 2 = Terang). Readers must go through
+     * Ui.tema(), which migrates first; only Ui and the migration
+     * read this raw getter.
+     */
     public static int temaPilihan(Context ctx) {
         return HubState.getInt(ctx, "tema.pilihan", 0);
     }
 
+    /** Writes a new-space theme value plus the version marker in
+     *  one synchronous commit (HubState writes are atomic). */
     public static void setTemaPilihan(Context ctx, int v) {
-        HubState.set(ctx, "tema.pilihan", String.valueOf(v));
+        HubState.setBanyak(ctx,
+                "tema.pilihan", String.valueOf(v),
+                "tema.versi", "2");
     }
 
     // ---------- message notifications (Master, 3 Dec 2026) ----------

@@ -38,12 +38,16 @@ public class SplashActivity extends Activity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
-        getWindow().setStatusBarColor(0xFFFFFFFF);
-        getWindow().setNavigationBarColor(0xFFFFFFFF);
-        getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR);
+        // 1.8.2: the splash follows the theme (it was hard white in
+        // every theme, so a HITAM app opened on a white flash).
+        Ui.terapkanGaya(this);
+        Ui.Palet p = Ui.palet(this);
+        getWindow().setStatusBarColor(p.bg);
+        getWindow().setNavigationBarColor(p.bg);
+        getWindow().getDecorView().setSystemUiVisibility(Ui.visibilitasBilah(this));
 
         FrameLayout root = new FrameLayout(this);
-        root.setBackgroundColor(0xFFFFFFFF);
+        root.setBackground(Ui.latar(this));
 
         // Official wordmark image (1.7.1): the logo is the brand
         // artwork itself, not text set in the UI font.
@@ -64,7 +68,7 @@ public class SplashActivity extends Activity {
         // on white.
         FrameLayout track = new FrameLayout(this);
         android.graphics.drawable.GradientDrawable tg = new android.graphics.drawable.GradientDrawable();
-        tg.setColor(0xFFE8E8EE);
+        tg.setColor(p.garis);
         tg.setCornerRadius(dp(99));
         track.setBackground(tg);
         LinearLayout.LayoutParams trlp = new LinearLayout.LayoutParams(dp(120), dp(3));
@@ -72,7 +76,7 @@ public class SplashActivity extends Activity {
         track.setLayoutParams(trlp);
         View fill = new View(this);
         android.graphics.drawable.GradientDrawable fg = new android.graphics.drawable.GradientDrawable();
-        fg.setColor(0xFF15B3DA);
+        fg.setColor(Ui.AKSEN_ISI);
         fg.setCornerRadius(dp(99));
         fill.setBackground(fg);
         track.addView(fill, new FrameLayout.LayoutParams(0, FrameLayout.LayoutParams.MATCH_PARENT));
@@ -132,9 +136,10 @@ public class SplashActivity extends Activity {
         if (lockShowing) return;
         lockShowing = true;
         handler.removeCallbacks(go);
+        Ui.Palet p = Ui.palet(this);
 
         FrameLayout root = new FrameLayout(this);
-        root.setBackgroundColor(0xFFFFFFFF);
+        root.setBackground(Ui.latar(this));
         LinearLayout col = new LinearLayout(this);
         col.setOrientation(LinearLayout.VERTICAL);
         col.setGravity(Gravity.CENTER_HORIZONTAL);
@@ -147,13 +152,13 @@ public class SplashActivity extends Activity {
         title.setText("Osvyn is locked");
         title.setTypeface(Fonts.bold(this));
         title.setTextSize(20);
-        title.setTextColor(0xFF101014);
+        title.setTextColor(p.ink);
         col.addView(title);
 
         TextView hint = new TextView(this);
         hint.setText("Enter your 4-6 digit PIN, or use your fingerprint.");
         hint.setTextSize(13);
-        hint.setTextColor(0xFF83878F);
+        hint.setTextColor(p.ink3);
         LinearLayout.LayoutParams hlp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         hlp.topMargin = dp(6);
@@ -170,10 +175,12 @@ public class SplashActivity extends Activity {
         pin.setFilters(new android.text.InputFilter[]{
                 new android.text.InputFilter.LengthFilter(6)});
         pin.setImeOptions(android.view.inputmethod.EditorInfo.IME_ACTION_DONE);
+        pin.setTextColor(p.ink);
+        pin.setHintTextColor(p.ink3);
         android.graphics.drawable.GradientDrawable pinBg = new android.graphics.drawable.GradientDrawable();
-        pinBg.setColor(0xFFFFFFFF);
+        pinBg.setColor(p.panel);
         pinBg.setCornerRadius(dp(12));
-        pinBg.setStroke(dp(1), 0xFFE2E2E8);
+        pinBg.setStroke(dp(1), p.garis);
         pin.setBackground(pinBg);
         pin.setPadding(dp(14), dp(12), dp(14), dp(12));
         LinearLayout.LayoutParams plp = new LinearLayout.LayoutParams(dp(210), ViewGroup.LayoutParams.WRAP_CONTENT);
@@ -183,7 +190,7 @@ public class SplashActivity extends Activity {
 
         TextView err = new TextView(this);
         err.setTextSize(12.5f);
-        err.setTextColor(0xFFB3372F);
+        err.setTextColor(p.red);
         LinearLayout.LayoutParams elp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         elp.topMargin = dp(8);
@@ -196,7 +203,7 @@ public class SplashActivity extends Activity {
         open.setTextColor(0xFFFFFFFF);
         open.setAllCaps(false);
         android.graphics.drawable.GradientDrawable obg = new android.graphics.drawable.GradientDrawable();
-        obg.setColor(0xFF2B6FF2);
+        obg.setColor(Ui.AKSEN_UTAMA);
         obg.setCornerRadius(dp(12));
         open.setBackground(obg);
         open.setPadding(dp(30), dp(13), dp(30), dp(13));

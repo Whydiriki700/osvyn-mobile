@@ -46,52 +46,53 @@ import java.util.List;
  */
 public class MainActivity extends Activity {
 
-    // Desktop Hub palette. The theme-varying colors are fields, not
-    // constants, since 1.5.0: applyTheme() reassigns them to the dark
-    // set when the phone is in night mode, before any view is built.
-    private int INK = 0xFF101014;
-    private int INK2 = 0xFF3C3F47;
-    private int INK3 = 0xFF83878F;
-    private int GARIS = 0xFFE2E2E8;
-    private int BG = 0xFFFBFBFC;
-    private int PANEL = 0xFFFFFFFF;
-    private static final int BLUE = 0xFF2B6FF2;
-    private static final int BLUE_DARK = 0xFF1E56C8;
-    private static final int CYAN = 0xFF15B3DA;
-    private int GREEN = 0xFF1D9E57;
-    private int GREEN_BG = 0xFFE5F6EC;
-    private int GRAY_BG = 0xFFF1F1F4;
-    private int YELLOW = 0xFF8A5C00;
-    private int YELLOW_BG = 0xFFFDF3E0;
-    private int RED = 0xFFB3372F;
-    private int RED_BG = 0xFFFDECEA;
+    // Theme-varying colours are fields, not constants, since 1.5.0.
+    // Since 1.8.2 they are ALL assigned from the one resolver in Ui
+    // (Ui.palet: HITAM, PUTIH, KRIM) by applyTheme() before any view
+    // is built; this class holds no theme colour literal of its own.
+    private Ui.Palet palet;
+    private int INK;
+    private int INK2;
+    private int INK3;
+    private int GARIS;
+    private int BG;
+    private int PANEL;
+    private int TEKAN;
+    private int TEKAN_LEMBUT;
+    private static final int BLUE = Ui.AKSEN_UTAMA;
+    private static final int BLUE_DARK = Ui.AKSEN_UTAMA_TEKAN;
+    private static final int CYAN = Ui.AKSEN_ISI;
+    private int GREEN;
+    private int GREEN_BG;
+    private int GRAY_BG;
+    private int YELLOW;
+    private int YELLOW_BG;
+    private int RED;
+    private int RED_BG;
     private boolean darkTheme = false;
 
-    /** Dark Hub theme (1.5.0): follows the phone's night mode. Only
-     *  the app chrome changes; Muse pages keep the site's own look.
-     *  1.8.0: the Settings theme choice (BridgeState) wins when set;
-     *  the default still follows the phone, as before. */
+    /** Theme resolution (1.8.2): the whole palette comes from the
+     *  single resolver in Ui, so this applier can never drift from
+     *  the TabDasar surfaces. Only the app chrome changes; Muse
+     *  pages keep the site's own look. */
     private void applyTheme() {
-        darkTheme = Ui.darkAktif(this);
-        // Paket poles (Master, 8 Dec 2026): the home page takes the
-        // modern VD ground from the frozen All Profiles board:
-        // cool neutral grey, cards lifted by shadow, no hairlines
-        // on directory surfaces.
-        BG = 0xFFEEF0F3;
-        if (!darkTheme) return;
-        INK = 0xFFF4F4F6;
-        INK2 = 0xFFC9CCD4;
-        INK3 = 0xFF83878F;
-        GARIS = 0xFF26262E;
-        BG = 0xFF0F1013;
-        PANEL = 0xFF1A1C20;
-        GREEN = 0xFF3ECF7E;
-        GREEN_BG = 0xFF14301F;
-        GRAY_BG = 0xFF1E1E24;
-        YELLOW = 0xFFF2C14E;
-        YELLOW_BG = 0xFF33270F;
-        RED = 0xFFF08A84;
-        RED_BG = 0xFF3A1D1B;
+        palet = Ui.palet(this);
+        darkTheme = palet.gelap;
+        INK = palet.ink;
+        INK2 = palet.ink2;
+        INK3 = palet.ink3;
+        GARIS = palet.garis;
+        BG = palet.bg;
+        PANEL = palet.panel;
+        TEKAN = palet.tekan;
+        TEKAN_LEMBUT = palet.tekanLembut;
+        GREEN = palet.green;
+        GREEN_BG = palet.greenBg;
+        GRAY_BG = palet.grayBg;
+        YELLOW = palet.yellow;
+        YELLOW_BG = palet.yellowBg;
+        RED = palet.red;
+        RED_BG = palet.redBg;
     }
 
     private LinearLayout listBox;
@@ -360,6 +361,7 @@ public class MainActivity extends Activity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        Ui.terapkanGaya(this);
         applyTheme();
         Notify.ensureChannels(this);
         WatchService.start(this);
@@ -373,11 +375,10 @@ public class MainActivity extends Activity {
         }
         getWindow().setStatusBarColor(BG);
         getWindow().setNavigationBarColor(BG);
-        getWindow().getDecorView().setSystemUiVisibility(
-                darkTheme ? 0 : View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR);
+        getWindow().getDecorView().setSystemUiVisibility(Ui.visibilitasBilah(this));
 
         ScrollView scroll = new ScrollView(this);
-        scroll.setBackgroundColor(BG);
+        scroll.setBackground(Ui.latar(this));
         scroll.setFillViewport(true);
 
         LinearLayout root = new LinearLayout(this);
@@ -1092,7 +1093,7 @@ public class MainActivity extends Activity {
         row.setGravity(Gravity.CENTER_VERTICAL);
         // Paket poles: no hairline border; one uniform soft shadow
         // on every card, radius 20, 68px touch target (VD board).
-        row.setBackground(Ui.press(PANEL, darkTheme ? 0xFF22242A : 0xFFF4F4F7, dp(20), 0));
+        row.setBackground(Ui.press(PANEL, TEKAN, dp(20), 0));
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
             row.setElevation(dp(2));
         }
@@ -1108,22 +1109,10 @@ public class MainActivity extends Activity {
             // The open profile carries the accent check badge
             // (VD board), replacing the old left edge bar.
             FrameLayout kotak = (FrameLayout) av;
-            FrameLayout ckb = new FrameLayout(this);
-            GradientDrawable cg = new GradientDrawable();
-            cg.setShape(GradientDrawable.OVAL);
-            cg.setColor(NavBar.AKSEN);
-            cg.setStroke(dp(2), PANEL);
-            ckb.setBackground(cg);
+            FrameLayout ckb = Ui.lencanaCentang(this, 20, 12, PANEL, 2);
             FrameLayout.LayoutParams cklp = new FrameLayout.LayoutParams(dp(20), dp(20));
             cklp.gravity = Gravity.BOTTOM | Gravity.RIGHT;
             ckb.setLayoutParams(cklp);
-            ImageView ck = new ImageView(this);
-            ck.setImageResource(R.drawable.ic_paket_centang);
-            ck.setColorFilter(Color.WHITE);
-            FrameLayout.LayoutParams icklp = new FrameLayout.LayoutParams(dp(12), dp(12));
-            icklp.gravity = Gravity.CENTER;
-            ck.setLayoutParams(icklp);
-            ckb.addView(ck);
             kotak.addView(ckb);
         }
         LinearLayout.LayoutParams avlp = (LinearLayout.LayoutParams) av.getLayoutParams();
@@ -1159,7 +1148,7 @@ public class MainActivity extends Activity {
         // Status dot chip language (VD board): cyan awake, grey asleep.
         GradientDrawable titik = new GradientDrawable();
         titik.setShape(GradientDrawable.OVAL);
-        titik.setColor(tidur ? 0xFF8A8798 : 0xFF15B3DA);
+        titik.setColor(tidur ? Ui.ABU_TIDUR : CYAN);
         titik.setBounds(0, 0, dp(7), dp(7));
         st.setCompoundDrawables(titik, null, null, null);
         st.setCompoundDrawablePadding(dp(6));
@@ -1233,7 +1222,7 @@ public class MainActivity extends Activity {
     private TextView sheetAksi(String teks, int warna) {
         TextView t = tv(teks, 15, warna, Fonts.regular(this));
         t.setPadding(dp(4), dp(13), dp(4), dp(13));
-        t.setBackground(Ui.press(Color.TRANSPARENT, darkTheme ? 0xFF22222A : 0xFFF1F1F4, dp(8), 0));
+        t.setBackground(Ui.press(Color.TRANSPARENT, TEKAN_LEMBUT, dp(8), 0));
         return t;
     }
 
@@ -1481,7 +1470,7 @@ public class MainActivity extends Activity {
         actions.setOrientation(LinearLayout.HORIZONTAL);
         actions.setGravity(Gravity.CENTER_VERTICAL);
         TextView open = tv("Open", 13f, BLUE_DARK, Fonts.semibold(this));
-        open.setBackground(Ui.press(Color.TRANSPARENT, darkTheme ? 0xFF22222A : 0xFFF1F1F4, dp(8), 0));
+        open.setBackground(Ui.press(Color.TRANSPARENT, TEKAN_LEMBUT, dp(8), 0));
         open.setPadding(dp(8), dp(9), dp(10), dp(9));
         open.setOnClickListener(v -> {
             Ui.haptic(v);
@@ -1493,7 +1482,7 @@ public class MainActivity extends Activity {
         actions.addView(spacer);
         if (!deleting) {
             TextView pin = tv(p.pinned ? "Unpin" : "Pin", 13f, INK2, Fonts.semibold(this));
-            pin.setBackground(Ui.press(Color.TRANSPARENT, darkTheme ? 0xFF22222A : 0xFFF1F1F4, dp(8), 0));
+            pin.setBackground(Ui.press(Color.TRANSPARENT, TEKAN_LEMBUT, dp(8), 0));
             pin.setPadding(dp(8), dp(9), dp(8), dp(9));
             pin.setOnClickListener(v -> {
                 Ui.haptic(v);
@@ -1503,7 +1492,7 @@ public class MainActivity extends Activity {
         }
         if (!deleting) {
             TextView rename = tv("Rename", 13f, INK2, Fonts.semibold(this));
-            rename.setBackground(Ui.press(Color.TRANSPARENT, darkTheme ? 0xFF22222A : 0xFFF1F1F4, dp(8), 0));
+            rename.setBackground(Ui.press(Color.TRANSPARENT, TEKAN_LEMBUT, dp(8), 0));
             rename.setPadding(dp(8), dp(9), dp(8), dp(9));
             rename.setOnClickListener(v -> {
                 Ui.haptic(v);
@@ -1513,7 +1502,7 @@ public class MainActivity extends Activity {
         }
         if (!deleting && opened && !inCall && !HubState.isSleeping(this, p.slot)) {
             TextView sleep = tv("Sleep", 13f, INK2, Fonts.semibold(this));
-            sleep.setBackground(Ui.press(Color.TRANSPARENT, darkTheme ? 0xFF22222A : 0xFFF1F1F4, dp(8), 0));
+            sleep.setBackground(Ui.press(Color.TRANSPARENT, TEKAN_LEMBUT, dp(8), 0));
             sleep.setPadding(dp(8), dp(9), dp(8), dp(9));
             sleep.setOnClickListener(v -> {
                 Ui.haptic(v);
@@ -1712,7 +1701,9 @@ public class MainActivity extends Activity {
         shiftShowing = true;
         ViewGroup content = findViewById(android.R.id.content);
         FrameLayout overlay = new FrameLayout(this);
-        overlay.setBackgroundColor(Color.WHITE);
+        // 1.8.2: the shift splash follows the theme like the
+        // opening Splash (it was hard white in every theme).
+        overlay.setBackgroundColor(BG);
 
         LinearLayout wrap = new LinearLayout(this);
         wrap.setOrientation(LinearLayout.VERTICAL);
@@ -1733,7 +1724,7 @@ public class MainActivity extends Activity {
         brand.addView(Ui.wordmark(this, 46));
         wrap.addView(brand);
 
-        TextView teks = tv("Preparing new profile", 15, 0xFF3C3C44,
+        TextView teks = tv("Preparing new profile", 15, INK,
                 Typeface.create("sans-serif", Typeface.BOLD));
         teks.setLetterSpacing(0.02f);
         LinearLayout.LayoutParams tlp = new LinearLayout.LayoutParams(
@@ -1744,7 +1735,7 @@ public class MainActivity extends Activity {
 
         // Progress line: 150dp x 3dp, track #E8E8EE, fill cyan to 82%
         FrameLayout track = new FrameLayout(this);
-        track.setBackground(round(0xFFE8E8EE, 99, 0));
+        track.setBackground(round(GARIS, 99, 0));
         LinearLayout.LayoutParams trlp = new LinearLayout.LayoutParams(dp(150), dp(3));
         trlp.topMargin = dp(20);
         track.setLayoutParams(trlp);
@@ -2083,7 +2074,7 @@ public class MainActivity extends Activity {
             TextView row = tv((active ? "●  " : "○  ") + HubState.DL_FOLDER_LABELS[i],
                     14.5f, active ? BLUE_DARK : INK, Fonts.semibold(this));
             row.setPadding(dp(6), dp(13), dp(6), dp(13));
-            row.setBackground(Ui.press(Color.TRANSPARENT, darkTheme ? 0xFF22222A : 0xFFF1F1F4, dp(8), 0));
+            row.setBackground(Ui.press(Color.TRANSPARENT, TEKAN_LEMBUT, dp(8), 0));
             row.setOnClickListener(v -> {
                 HubState.setDlFolder(this, value);
                 dlg.dismiss();

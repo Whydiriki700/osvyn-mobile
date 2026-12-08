@@ -5,6 +5,7 @@ import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.EditText;
+import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
@@ -75,7 +76,7 @@ public class PengaturanActivity extends TabDasar {
         et.setTextSize(14f);
         et.setTypeface(Fonts.regular(this));
         et.setSingleLine(true);
-        et.setBackground(round(darkTheme ? 0xFF1E1E24 : 0xFFF1F1F4, 12, 0));
+        et.setBackground(round(warnaRedup(), 12, 0));
         et.setPadding(dp(14), dp(11), dp(14), dp(11));
         LinearLayout.LayoutParams elp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
@@ -107,16 +108,95 @@ public class PengaturanActivity extends TabDasar {
 
     // ---------- Tampilan ----------
 
+    /**
+     * Theme picker (1.8.2, VD-locked form): a section inside the
+     * existing Settings layout, three rows in Master's order
+     * HITAM, PUTIH, KRIM. Each row's swatch depicts THAT theme
+     * itself (its own BG, PANEL chip, INK bar) and never follows
+     * the active theme; the active row carries the accent outline
+     * (AKSEN_KRIM on KRIM, through the resolver's stroke accent)
+     * plus the family gradient check badge. Picking applies at
+     * once: the value is committed synchronously first, then the
+     * screen recreates in the new theme, which is its own live
+     * preview. Picking the already-active theme does nothing.
+     */
     private void bangunTampilan() {
         isi.addView(kepalaGrup("TAMPILAN"));
-        int pilihan = BridgeState.temaPilihan(this);
-        String nama = pilihan == 1 ? "Gelap" : pilihan == 2 ? "Terang" : "Ikuti ponsel";
-        isi.addView(barisMenu("Tema", nama, v -> {
-            int berikut = (BridgeState.temaPilihan(this) + 1) % 3;
-            BridgeState.setTemaPilihan(this, berikut);
-            recreate();
-        }));
+        int aktif = Ui.tema(this);
+        isi.addView(barisTema(Ui.TEMA_HITAM, "Hitam", "Gelap pekat, kontras tinggi", aktif));
+        isi.addView(barisTema(Ui.TEMA_PUTIH, "Putih", "Terang bersih", aktif));
+        isi.addView(barisTema(Ui.TEMA_KRIM, "Krim", "Hangat, lembut di mata", aktif));
     }
+
+    private View barisTema(final int tema, String nama, String deskriptor, int temaAktif) {
+        final boolean aktif = tema == temaAktif;
+        Ui.Palet pTema = Ui.palet(tema);
+        LinearLayout row = new LinearLayout(this);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        row.setBackground(Ui.press(PANEL, TEKAN, dp(18),
+                aktif ? palet.aksenGores : GARIS));
+        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.LOLLIPOP) {
+            row.setElevation(dp(2));
+        }
+        row.setPadding(dp(14), 0, dp(14), 0);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, dp(64));
+        lp.topMargin = dp(10);
+        row.setLayoutParams(lp);
+
+        // Swatch: a 44x44 tile painting the theme itself (ground,
+        // panel chip with its hairline, one ink bar).
+        FrameLayout swatch = new FrameLayout(this);
+        swatch.setBackground(round(pTema.bg, 12, pTema.garis));
+        swatch.setLayoutParams(new LinearLayout.LayoutParams(dp(44), dp(44)));
+        View keping = new View(this);
+        keping.setBackground(round(pTema.panel, 7, pTema.garis));
+        FrameLayout.LayoutParams klp = new FrameLayout.LayoutParams(dp(26), dp(17));
+        klp.gravity = Gravity.TOP | Gravity.LEFT;
+        klp.leftMargin = dp(6);
+        klp.topMargin = dp(6);
+        keping.setLayoutParams(klp);
+        swatch.addView(keping);
+        View batang = new View(this);
+        batang.setBackground(round(pTema.ink, 3, 0));
+        FrameLayout.LayoutParams blp = new FrameLayout.LayoutParams(dp(16), dp(5));
+        blp.gravity = Gravity.BOTTOM | Gravity.LEFT;
+        blp.leftMargin = dp(6);
+        blp.bottomMargin = dp(6);
+        batang.setLayoutParams(blp);
+        swatch.addView(batang);
+        row.addView(swatch);
+
+        LinearLayout teks = new LinearLayout(this);
+        teks.setOrientation(LinearLayout.VERTICAL);
+        LinearLayout.LayoutParams tlp = new LinearLayout.LayoutParams(
+                0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+        tlp.leftMargin = dp(14);
+        teks.setLayoutParams(tlp);
+        teks.addView(tv(nama, 15, INK, Fonts.display(this)));
+        TextView d = tv(deskriptor, 12.5f, INK2, Fonts.body(this));
+        LinearLayout.LayoutParams dlp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        dlp.topMargin = dp(2);
+        d.setLayoutParams(dlp);
+        teks.addView(d);
+        row.addView(teks);
+
+        if (aktif) {
+            FrameLayout lencana = Ui.lencanaCentang(this, 26, 15, 0, 0);
+            lencana.setLayoutParams(new LinearLayout.LayoutParams(dp(26), dp(26)));
+            row.addView(lencana);
+        }
+        row.setOnClickListener(v -> {
+            Ui.haptic(v);
+            if (tema == Ui.tema(this)) return;
+            BridgeState.setTemaPilihan(this, tema);
+            recreate();
+        });
+        return row;
+    }
+
 
     // ---------- Notifikasi ----------
 

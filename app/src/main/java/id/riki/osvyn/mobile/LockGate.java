@@ -70,10 +70,12 @@ public final class LockGate {
 
         ViewGroup content = act.findViewById(android.R.id.content);
         if (content == null) return false;
+        // 1.8.2: the gate follows the theme like every surface.
+        Ui.Palet p = Ui.palet(act);
 
         FrameLayout root = new FrameLayout(act);
         root.setTag(TAG);
-        root.setBackgroundColor(0xFFFFFFFF);
+        root.setBackground(Ui.latar(act));
         root.setClickable(true);
 
         LinearLayout col = new LinearLayout(act);
@@ -88,13 +90,13 @@ public final class LockGate {
         title.setText("Osvyn is locked");
         title.setTypeface(Fonts.bold(act));
         title.setTextSize(20);
-        title.setTextColor(0xFF101014);
+        title.setTextColor(p.ink);
         col.addView(title);
 
         TextView hint = new TextView(act);
         hint.setText("Enter your PIN to keep going.");
         hint.setTextSize(13);
-        hint.setTextColor(0xFF5A5766);
+        hint.setTextColor(p.ink2);
         LinearLayout.LayoutParams hlp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         hlp.topMargin = dp(act, 6);
@@ -105,6 +107,8 @@ public final class LockGate {
         pin.setInputType(InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_VARIATION_PASSWORD);
         pin.setHint("PIN");
         pin.setTextSize(18);
+        pin.setTextColor(p.ink);
+        pin.setHintTextColor(p.ink3);
         pin.setGravity(Gravity.CENTER);
         LinearLayout.LayoutParams plp = new LinearLayout.LayoutParams(
                 dp(act, 180), ViewGroup.LayoutParams.WRAP_CONTENT);
@@ -114,7 +118,7 @@ public final class LockGate {
 
         TextView err = new TextView(act);
         err.setTextSize(12.5f);
-        err.setTextColor(0xFFC81E1E);
+        err.setTextColor(p.red);
         LinearLayout.LayoutParams elp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         elp.topMargin = dp(act, 8);
@@ -129,7 +133,7 @@ public final class LockGate {
         open.setTypeface(Fonts.semibold(act));
         android.graphics.drawable.GradientDrawable obg =
                 new android.graphics.drawable.GradientDrawable();
-        obg.setColor(0xFF2B6FF2);
+        obg.setColor(Ui.AKSEN_UTAMA);
         obg.setCornerRadius(dp(act, 12));
         open.setBackground(obg);
         open.setPadding(dp(act, 30), dp(act, 13), dp(act, 30), dp(act, 13));

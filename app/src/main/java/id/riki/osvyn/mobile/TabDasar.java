@@ -15,22 +15,26 @@ import android.widget.TextView;
  * Shared frame for the 1.8.0 tab screens (Chat, Aktivitas, Konektor,
  * Lainnya, Pengaturan): the official transparent wordmark in the
  * header, a scrolling content column, and the shared bottom
- * navigation. Colours resolve from Ui.darkAktif so the Settings
- * theme choice applies everywhere at once. The light palette below
- * carries the Hub's exact tokens (INK #101014, INK2 #3C3F47,
- * GARIS #E2E2E8, BG #FBFBFC), adopted verbatim on the Visual
- * Designer's verdict of 3 Dec 2026; no colour value may be
- * invented here.
+ * navigation. Since 1.8.2 every colour on these surfaces comes
+ * from the ONE resolver in Ui (Ui.palet: HITAM, PUTIH, KRIM, the
+ * VD-locked tokens); this class only consumes the palette and
+ * holds no theme colour literal of its own.
  */
 public abstract class TabDasar extends Activity {
 
-    protected int INK = 0xFF101014;
-    protected int INK2 = 0xFF3C3F47;
-    protected int INK3 = 0xFF83878F;
-    protected int GARIS = 0xFFE2E2E8;
-    protected int BG = 0xFFFBFBFC;
-    protected int PANEL = 0xFFFFFFFF;
-    protected int BLUE = 0xFF15B3DA;
+    protected Ui.Palet palet;
+    protected int INK;
+    protected int INK2;
+    protected int INK3;
+    protected int GARIS;
+    protected int BG;
+    protected int PANEL;
+    protected int GRAY_BG;
+    protected int KARTU;
+    protected int KARTU_LEMBUT;
+    protected int TEKAN;
+    protected int TEKAN_LEMBUT;
+    protected int BLUE = Ui.AKSEN_ISI;
     protected boolean darkTheme = false;
 
     protected LinearLayout isi;
@@ -57,30 +61,35 @@ public abstract class TabDasar extends Activity {
     }
 
     protected void terapkanTema() {
-        darkTheme = Ui.darkAktif(this);
-        if (!darkTheme) return;
-        INK = 0xFFF4F4F6;
-        INK2 = 0xFFC9CCD4;
-        INK3 = 0xFF83878F;
-        GARIS = 0xFF26262E;
-        BG = 0xFF0E0E11;
-        PANEL = 0xFF17171C;
+        palet = Ui.palet(this);
+        darkTheme = palet.gelap;
+        INK = palet.ink;
+        INK2 = palet.ink2;
+        INK3 = palet.ink3;
+        GARIS = palet.garis;
+        BG = palet.bg;
+        PANEL = palet.panel;
+        GRAY_BG = palet.grayBg;
+        KARTU = palet.kartu;
+        KARTU_LEMBUT = palet.kartuLembut;
+        TEKAN = palet.tekan;
+        TEKAN_LEMBUT = palet.tekanLembut;
     }
 
     /** Builds the frame and returns the content column to fill. */
     protected LinearLayout bingkai(int navAktif, String judul) {
+        Ui.terapkanGaya(this);
         terapkanTema();
         getWindow().setStatusBarColor(BG);
         getWindow().setNavigationBarColor(BG);
-        getWindow().getDecorView().setSystemUiVisibility(
-                darkTheme ? 0 : View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR);
+        getWindow().getDecorView().setSystemUiVisibility(Ui.visibilitasBilah(this));
 
         LinearLayout shell = new LinearLayout(this);
         shell.setOrientation(LinearLayout.VERTICAL);
         shell.setBackgroundColor(BG);
 
         ScrollView scroll = new ScrollView(this);
-        scroll.setBackgroundColor(BG);
+        scroll.setBackground(Ui.latar(this));
         scroll.setFillViewport(true);
         scroll.setLayoutParams(new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
@@ -109,7 +118,7 @@ public abstract class TabDasar extends Activity {
         LinearLayout row = new LinearLayout(this);
         row.setOrientation(LinearLayout.HORIZONTAL);
         row.setGravity(android.view.Gravity.CENTER_VERTICAL);
-        row.setBackground(Ui.press(PANEL, darkTheme ? 0xFF1E1E24 : 0xFFF4F4F7, dp(14), GARIS));
+        row.setBackground(Ui.press(PANEL, TEKAN, dp(14), GARIS));
         row.setPadding(dp(16), dp(14), dp(14), dp(14));
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
@@ -146,7 +155,7 @@ public abstract class TabDasar extends Activity {
     // ---------- Shared pieces from the VD verdict (3 Dec 2026) ----------
 
     protected int warnaRedup() {
-        return darkTheme ? 0xFF1E1E24 : 0xFFF1F1F4;
+        return GRAY_BG;
     }
 
     /**
@@ -170,7 +179,7 @@ public abstract class TabDasar extends Activity {
             View lingkaran = new View(this);
             GradientDrawable lg = new GradientDrawable();
             lg.setShape(GradientDrawable.OVAL);
-            lg.setColor(darkTheme ? 0xFF26262E : 0xFFE4E4EA);
+            lg.setColor(palet.rangka);
             lingkaran.setBackground(lg);
             lingkaran.setLayoutParams(new LinearLayout.LayoutParams(dp(44), dp(44)));
             baris.addView(lingkaran);
@@ -180,11 +189,11 @@ public abstract class TabDasar extends Activity {
             teks.setLayoutParams(new LinearLayout.LayoutParams(0,
                     ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
             View b1 = new View(this);
-            b1.setBackground(round(darkTheme ? 0xFF26262E : 0xFFE4E4EA, 4, 0));
+            b1.setBackground(round(palet.rangka, 4, 0));
             b1.setLayoutParams(new LinearLayout.LayoutParams(dp(140), dp(12)));
             teks.addView(b1);
             View b2 = new View(this);
-            b2.setBackground(round(darkTheme ? 0xFF26262E : 0xFFE4E4EA, 4, 0));
+            b2.setBackground(round(palet.rangka, 4, 0));
             LinearLayout.LayoutParams b2lp = new LinearLayout.LayoutParams(dp(90), dp(10));
             b2lp.topMargin = dp(7);
             b2.setLayoutParams(b2lp);
@@ -287,7 +296,7 @@ public abstract class TabDasar extends Activity {
         LinearLayout row = new LinearLayout(this);
         row.setOrientation(LinearLayout.HORIZONTAL);
         row.setGravity(android.view.Gravity.CENTER_VERTICAL);
-        row.setBackground(Ui.press(PANEL, darkTheme ? 0xFF1E1E24 : 0xFFF4F4F7, dp(14), GARIS));
+        row.setBackground(Ui.press(PANEL, TEKAN, dp(14), GARIS));
         row.setPadding(dp(12), dp(10), dp(14), dp(10));
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
