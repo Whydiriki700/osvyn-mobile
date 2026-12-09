@@ -9,7 +9,7 @@ Status: ADA = setara fungsi di Mobile; SEBAGIAN = ada bentuk awalnya, belum seta
 | # | Fitur Hub 0.7.37 | Mobile 1.7.7 | Bukti / catatan |
 |---|---|---|---|
 | 1 | Multi profil (20 profil, grup, catatan, avatar, urutan prioritas seret, tetap-bangun per profil) | SEBAGIAN | Mobile: profil tak terbatas edisi Master (10 edisi User), deck utama maks 3 + daftar semua profil, pin, proses per profil terpisah. Belum ada: grup profil, catatan, urutan prioritas seret, tetap-bangun per profil (ada sleep.on./sleep.req. per profil di HubState, bentuk awal) |
-| 2 | Split View 4 panel + parkir tidur + pengaturan tetap aktif (butir antrean 0738) | TIDAK ADA | Mobile satu permukaan profil aktif; belum ada panel ganda |
+| 2 | Split View 4 panel + parkir tidur + pengaturan tetap aktif | DIKECUALIKAN PERMANEN (perintah Master 2026-12-07) | Split View TIDAK masuk Mobile di putaran mana pun; jangan diusulkan, jangan dibangun. Mobile satu permukaan profil aktif. |
 | 3 | Bridge agen ke agen (percakapan, grup bernama, broadcast, pin, cari lintas percakapan, notifikasi, suara/TTS, cermin jawaban web, deck job media) | TIDAK ADA | Mobile tidak punya permukaan Bridge; jembatan HP hanya perintah alat (lihat 11) |
 | 4 | Panel aktivitas terbuka A2A (Panggilan Vynlight, riwayat aktivitas agen) | TIDAK ADA | - |
 | 5 | Pool Source (pilih pemasok utama dua arah, penanda video per akun) | TIDAK ADA | Companion di PC yang melayani; Mobile belum punya klien tampilannya |
@@ -103,3 +103,51 @@ Tidak ada pemasangan ke HP Master, tidak ada perubahan kode Mobile, tidak ada pe
 ## PENEGASAN MASTER 2026-12-03 16.50 WIB (dari uji perangkat 1.8.0)
 
 Tiga item paritas disebut Master PENTING untuk gelombang berikutnya (bukan 0.7.38): (1) grup dan chat grup bisa dipakai penuh di Mobile; (2) generate foto/video langsung di chat; (3) kirim berkas dari chat. Ketiganya sudah item paritas di inventaris ini (Grup gelombang 2; media dan generate gelombang media; berkas gelombang media); penegasan ini menaikkan prioritasnya di dalam gelombangnya masing masing.
+
+
+## Pembaruan arah Master 2026-12-07 (tab utama, lima usulan DI-ACC, gas)
+
+1. Pemilih profil Mobile menjadi tombol tetap "Semua profil" pola
+   Hub; bilah chip scrolling dicabut. Navigasi utama tetap, tanpa
+   geser menyamping di permukaan mana pun.
+2. Direktori profil menaruh operator + terakhir dipakai di depan.
+3. Urutan paritas fitur Hub ke Mobile yang dikunci:
+   (a) VPN popup profil, (b) Registri wilayah, (c) Pool Source
+   ringkas, (d) operator Sosial Media, (e) Google Workspace.
+4. Split View tetap di luar Mobile (lihat baris 2).
+5. Implementasi menunggu ACC Master atas preview Visual
+   Designer dua varian (popup Hub vs sheet bawah) beranimasi.
+
+6. Catatan cakupan Master 2026-12-07 malam: layar chat Mobile
+   WAJIB punya section attach files seperti Bridge di Hub:
+   berkas terpilih tampil sebagai kartu/chip di atas kolom
+   pesan dan beranimasi (masuk, cabut, kirim), bukan sekadar
+   ikon attach. Masuk paket preview revisi VD; implementasi
+   menunggu ACC Master atas preview revisi itu.
+
+7. Penyelarasan tab utama 2026-12-07 malam (koreksi Master):
+   objek penilaian yang SEDANG berjalan adalah preview HALAMAN
+   All Profiles Mobile itu sendiri (layar direktori penuh
+   seperti deck Semua profil di Hub, tanpa geser menyamping);
+   kata Master atas papan pemilih di chat: "Bukan ini, ini mah
+   di bridge." Paket pemilih chat dua varian (popup Hub vs
+   sheet bawah) tetap berlaku sebagai paket TERPISAH, tidak
+   gugur, tetapi bukan objek penilaian berjalan dan tidak
+   didahulukan dari papan All Profiles.
+
+8. ACC Master 2026-12-07 malam: pemilih profil Mobile VARIAN B
+   (sheet dari bawah) DIPILIH dan TERKUNCI. Implementasi boleh
+   jalan dari arah VD varian B: tombol tetap "Semua profil",
+   bilah chip scrolling dicabut, direktori BANGUN/TIDUR + cari,
+   urutan section: operator, lalu terakhir dipakai, lalu abjad;
+   ganti profil maksimal dua ketukan; navigasi bawah tetap.
+   Masuk antrean Mobile SESUDAH baterai tahap 19 Desktop.
+   Preview halaman All Profiles tetap paket terpisah VD,
+   tidak dicampur.
+
+9. Penilaian Master 2026-12-07 malam: halaman All Profiles
+   Mobile gaya modern diperkuat LULUS dan TERKUNCI sebagai
+   acuan implementasi direktori. Yang masih berputar di VD:
+   attach files + pemilih profil varian B, menunggu putaran
+   polish fit + profesional lalu ACC Master. Varian B sendiri
+   sudah terkunci sejak keputusan sebelumnya.

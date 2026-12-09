@@ -118,9 +118,40 @@ public class JembatanKlien {
      *  hitungan detik, bukan layar kosong belasan detik: pelajaran
      *  gerbang perangkat 1.8.0, 3 Des 2026, daftar Chat tampil
      *  kosong total tanpa satu pun pesan selama pengambilan
-     *  pertama menggantung. */
+     *  pertama menggantung.
+     *
+     *  Hardening muat (tahap antrean Mobile, perintah Master
+     *  2026-12-09): satu kegagalan sesaat (timeout, reset, jalur
+     *  Tailscale tersendat) tidak lagi langsung menjadi keadaan
+     *  galat di layar. GET bersifat idempoten, jadi dicoba sampai
+     *  3 kali dengan jeda berjenjang 500/1200 ms di antara
+     *  percobaan. Balasan HTTP galat (mis. 404 {"error":...})
+     *  diperlakukan sebagai kegagalan (null), BUKAN sebagai objek
+     *  hasil: sebelumnya payload galat lolos sebagai ruang valid
+     *  dan merender ruang kosong. POST tidak disentuh: pengiriman
+     *  tidak boleh diulang buta (risiko pesan ganda). */
     public static JSONObject get(Context ctx, String jalur,
                                  int sambungMs, int bacaMs) {
+        long[] jeda = {500, 1200};
+        for (int coba = 0; coba < 3; coba++) {
+            JSONObject r = getSekali(ctx, jalur, sambungMs, bacaMs);
+            if (r != null) return r;
+            if (coba < jeda.length) {
+                try {
+                    Thread.sleep(jeda[coba]);
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                    return null;
+                }
+            }
+        }
+        return null;
+    }
+
+    /** Satu percobaan GET; null untuk semua bentuk kegagalan,
+     *  termasuk status HTTP di luar 2xx. */
+    private static JSONObject getSekali(Context ctx, String jalur,
+                                        int sambungMs, int bacaMs) {
         HttpURLConnection conn = null;
         try {
             URL url = new URL(alamat(ctx) + jalur);
@@ -131,7 +162,14 @@ public class JembatanKlien {
             String tb = pref(ctx).getString("token_bridge", "");
             if (!tb.isEmpty()) conn.setRequestProperty("Authorization", "Bearer " + tb);
             int kode = conn.getResponseCode();
-            InputStream is = kode >= 200 && kode < 300 ? conn.getInputStream() : conn.getErrorStream();
+            if (kode < 200 || kode >= 300) {
+                // Payload galat bukan hasil: buang isinya supaya
+                // koneksi bersih, lalu laporkan kegagalan.
+                InputStream es = conn.getErrorStream();
+                if (es != null) es.close();
+                return null;
+            }
+            InputStream is = conn.getInputStream();
             if (is == null) return null;
             BufferedReader br = new BufferedReader(new InputStreamReader(is, StandardCharsets.UTF_8));
             StringBuilder sb = new StringBuilder();

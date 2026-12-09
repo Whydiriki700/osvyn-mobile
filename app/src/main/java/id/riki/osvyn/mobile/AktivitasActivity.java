@@ -103,37 +103,84 @@ public class AktivitasActivity extends TabDasar {
             daftar.addView(tv("Belum ada aktivitas percakapan.", 12, INK3, null));
             return;
         }
-        int maks = Math.min(ca.length(), 12);
-        for (int i = 0; i < maks; i++) {
+        // Aturan bersih Aktivitas (paket poles 1.3 tahap 8, ACC
+        // Master 2026-12-08): dedupe TAMPIL per pasangan/grup
+        // SEBELUM batas 12 (yang tampil aktivitas terbarunya);
+        // baris berbentuk kartu dua baris bersih: judul SATU baris
+        // (nama profil, bukan id mentah), status teks sekunder
+        // kecil di barisnya sendiri, pratinjau di baris sendiri,
+        // tanpa chevron pada baris tanpa aksi. Toko Bridge tidak
+        // diubah oleh permukaan ini.
+        java.util.Set<String> sudah = new java.util.HashSet<>();
+        int tampil = 0;
+        for (int i = 0; i < ca.length() && tampil < 12; i++) {
             JSONObject c = ca.optJSONObject(i);
             if (c == null) continue;
-            JSONObject cuplikan = c.optJSONObject("cuplikan");
-            String teks = cuplikan == null ? "" : cuplikan.optString("teks", "");
-            if (teks.length() > 60) teks = teks.substring(0, 60) + "...";
-            // Direction marker between profiles (VD verdict item
-            // 10): who sent the newest message to whom.
-            String arah = null;
-            if (cuplikan != null) {
-                String dari = cuplikan.optString("dari", "");
-                String dariNama = cuplikan.optString("dari_nama", dari);
-                String keNama;
-                if (c.optBoolean("grup")) {
-                    keNama = c.optString("nama", "Grup");
-                } else if (dari.equals(c.optString("a"))) {
-                    keNama = c.optString("b_nama", c.optString("b"));
-                } else {
-                    keNama = c.optString("a_nama", c.optString("a"));
-                }
-                if (!dariNama.isEmpty() && !keNama.isEmpty()) {
-                    arah = dariNama + " → " + keNama;
-                }
+            String kunci;
+            if (c.optBoolean("grup")) {
+                kunci = "grup:" + c.optLong("id");
+            } else {
+                String a = c.optString("a"), b = c.optString("b");
+                kunci = "pas:" + (a.compareTo(b) <= 0 ? a + "|" + b : b + "|" + a);
             }
-            String judulBaris = arah != null ? arah : (c.optBoolean("grup")
-                    ? c.optString("nama", "Grup")
-                    : ("master".equals(c.optString("a")) ? c.optString("b_nama")
-                            : c.optString("a_nama")));
-            daftar.addView(barisMenu(judulBaris + " · " + c.optString("status"),
-                    teks.isEmpty() ? null : teks, null));
+            if (!sudah.add(kunci)) continue;
+            tampil++;
+            daftar.addView(kartuPercakapan(c));
         }
+    }
+
+    /** Kartu percakapan bersih dua baris (tahap 8). */
+    private View kartuPercakapan(JSONObject c) {
+        JSONObject cuplikan = c.optJSONObject("cuplikan");
+        String teks = cuplikan == null ? "" : cuplikan.optString("teks", "");
+        String arah = null;
+        if (cuplikan != null) {
+            String dari = cuplikan.optString("dari", "");
+            String dariNama = cuplikan.optString("dari_nama", dari);
+            String keNama;
+            if (c.optBoolean("grup")) {
+                keNama = c.optString("nama", "Grup");
+            } else if (dari.equals(c.optString("a"))) {
+                keNama = c.optString("b_nama", c.optString("b"));
+            } else {
+                keNama = c.optString("a_nama", c.optString("a"));
+            }
+            if (!dariNama.isEmpty() && !keNama.isEmpty()) {
+                arah = dariNama + " → " + keNama;
+            }
+        }
+        String judulBaris = arah != null ? arah : (c.optBoolean("grup")
+                ? c.optString("nama", "Grup")
+                : ("master".equals(c.optString("a")) ? c.optString("b_nama")
+                        : c.optString("a_nama")));
+        LinearLayout kartu = new LinearLayout(this);
+        kartu.setOrientation(LinearLayout.VERTICAL);
+        kartu.setBackground(Ui.press(PANEL, TEKAN, dp(14), GARIS));
+        kartu.setPadding(dp(16), dp(12), dp(16), dp(12));
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        lp.topMargin = dp(10);
+        kartu.setLayoutParams(lp);
+        TextView judul = tv(judulBaris, 14, INK, Fonts.semibold(this));
+        judul.setSingleLine(true);
+        judul.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        kartu.addView(judul);
+        TextView status = tv(c.optString("status"), 12, INK3, null);
+        LinearLayout.LayoutParams slp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        slp.topMargin = dp(2);
+        status.setLayoutParams(slp);
+        kartu.addView(status);
+        if (!teks.isEmpty()) {
+            TextView pratinjau = tv(teks, 12, INK3, null);
+            pratinjau.setMaxLines(2);
+            pratinjau.setEllipsize(android.text.TextUtils.TruncateAt.END);
+            LinearLayout.LayoutParams plp = new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            plp.topMargin = dp(4);
+            pratinjau.setLayoutParams(plp);
+            kartu.addView(pratinjau);
+        }
+        return kartu;
     }
 }

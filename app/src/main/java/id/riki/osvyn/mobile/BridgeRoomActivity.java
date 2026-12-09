@@ -48,6 +48,10 @@ public class BridgeRoomActivity extends TabDasar {
     private final Runnable putaran = new Runnable() {
         @Override public void run() {
             muat();
+            if (profilLokal != null) {
+                boolean t = HubState.isSleeping(BridgeRoomActivity.this, profilLokal.slot);
+                if (t != cerminTidur) cerminkanTidur(t);
+            }
             if (jalan) handler.postDelayed(this, 2500);
         }
     };
@@ -59,6 +63,23 @@ public class BridgeRoomActivity extends TabDasar {
     };
     private View[] titikDots;
     private int faseTitik = 0;
+
+    // Paket poles 1.3 tahap 3-4: header identitas + sheet kontrol
+    // profil (keputusan Master opsi C, jodoh nama).
+    private TextView namaTv;
+    private TextView statusTv;
+    private FrameLayout ubinKepala;
+    private View titikStatus;
+    private String lawanStatus = "";
+    private ProfileStore.Profile profilLokal;
+    private LinearLayout komposer;
+    private LinearLayout bilahTidur;
+    private boolean cerminTidur = false;
+    private boolean garisTidurSudah = false;
+    private android.app.Dialog sheetDlg;
+    private LinearLayout sheetIsi;
+    private boolean kameraUntukProfil = false;
+    private android.net.Uri kameraProfilUri;
 
     // Paket poles: attach files (Master, 8 Dec 2026). The tray of
     // picked files above the composer, the Lampirkan panel, and
@@ -88,6 +109,7 @@ public class BridgeRoomActivity extends TabDasar {
         if (nama == null) nama = "Chat";
         if (lawan == null) lawan = "";
 
+        petakanLokal();
         Ui.terapkanGaya(this);
         terapkanTema();
         getWindow().setStatusBarColor(BG);
@@ -111,11 +133,16 @@ public class BridgeRoomActivity extends TabDasar {
         kembali.setLayoutParams(new LinearLayout.LayoutParams(dp(48), dp(48)));
         kembali.setOnClickListener(v -> finish());
         kepala.addView(kembali);
-        TextView nm = tv(nama + (grup ? " · Grup" : ""), 16, INK, Fonts.semibold(this));
-        nm.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-        nm.setMaxLines(1);
-        nm.setEllipsize(android.text.TextUtils.TruncateAt.END);
-        kepala.addView(nm);
+        if (grup) {
+            TextView nm = tv(nama + " · Grup", 16, INK, Fonts.semibold(this));
+            nm.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+            nm.setMaxLines(1);
+            nm.setEllipsize(android.text.TextUtils.TruncateAt.END);
+            kepala.addView(nm);
+        } else {
+            // Ruang grup nol perubahan; blok identitas hanya 1:1.
+            kepala.addView(bangunBlokIdentitas());
+        }
         tumpukan = new LinearLayout(this);
         tumpukan.setOrientation(LinearLayout.HORIZONTAL);
         tumpukan.setGravity(Gravity.CENTER_VERTICAL);
@@ -176,7 +203,7 @@ public class BridgeRoomActivity extends TabDasar {
 
         // Composer: attach button + writing column + the
         // Muse-pattern send button, vertically centred.
-        LinearLayout komposer = new LinearLayout(this);
+        komposer = new LinearLayout(this);
         komposer.setOrientation(LinearLayout.HORIZONTAL);
         komposer.setGravity(Gravity.CENTER_VERTICAL);
         komposer.setBackgroundColor(PANEL);
@@ -235,11 +262,586 @@ public class BridgeRoomActivity extends TabDasar {
         });
         komposer.addView(kirim);
         shell.addView(komposer);
+        if (!grup) {
+            bilahTidur = bangunBilahTidur();
+            bilahTidur.setVisibility(View.GONE);
+            shell.addView(bilahTidur);
+        }
         setContentView(shell);
         segarBisu();
         if (convId == 0) {
             kolom.addView(catatan("Tulis pesan pertama untuk " + nama + "."));
         }
+    }
+
+
+    // ================= Tahap 3: header identitas =================
+
+    /** Jodoh nama opsi C: tepat satu profil lokal bernama sama. */
+    private void petakanLokal() {
+        profilLokal = null;
+        if (grup) return;
+        try {
+            ProfileStore.Profile ketemu = null;
+            int jumlah = 0;
+            for (ProfileStore.Profile p : ProfileStore.load(this)) {
+                if (p.name != null && p.name.equals(nama)) { ketemu = p; jumlah++; }
+            }
+            if (jumlah == 1) profilLokal = ketemu;
+        } catch (Exception ignored) {}
+    }
+
+    private View bangunBlokIdentitas() {
+        LinearLayout blok = new LinearLayout(this);
+        blok.setOrientation(LinearLayout.HORIZONTAL);
+        blok.setGravity(Gravity.CENTER_VERTICAL);
+        blok.setLayoutParams(new LinearLayout.LayoutParams(
+                0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        ubinKepala = new FrameLayout(this);
+        ubinKepala.setLayoutParams(new LinearLayout.LayoutParams(dp(40), dp(40)));
+        blok.addView(ubinKepala);
+        LinearLayout teks = new LinearLayout(this);
+        teks.setOrientation(LinearLayout.VERTICAL);
+        LinearLayout.LayoutParams tlp = new LinearLayout.LayoutParams(
+                0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+        tlp.leftMargin = dp(10);
+        teks.setLayoutParams(tlp);
+        namaTv = tv(nama, 15.5f, INK, Fonts.semibold(this));
+        namaTv.setMaxLines(1);
+        namaTv.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        teks.addView(namaTv);
+        statusTv = tv("", 12, INK2, Fonts.regular(this));
+        statusTv.setMaxLines(1);
+        statusTv.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        teks.addView(statusTv);
+        blok.addView(teks);
+        if (profilLokal != null) {
+            ImageView cev = new ImageView(this);
+            cev.setImageResource(R.drawable.ic_paket_chevron);
+            cev.setColorFilter(INK3);
+            cev.setRotation(90);
+            cev.setLayoutParams(new LinearLayout.LayoutParams(dp(12), dp(12)));
+            blok.addView(cev);
+            blok.setOnClickListener(v -> { Ui.haptic(v); bukaSheet(); });
+        }
+        segarKepala();
+        return blok;
+    }
+
+    /** Ubin identitas: foto muatan Bridge; tanpa foto Bridge, foto
+     *  profil lokal tertaut (profile_photos); selain itu ubin
+     *  inisial tinta lembut warna AURA nama (bahasa avatarDir). */
+    private void isiUbin(FrameLayout wadah, int ukuranDp, int radiusDp) {
+        wadah.removeAllViews();
+        android.graphics.Bitmap foto = fotoMap.get(lawan);
+        if (foto == null && profilLokal != null && !profilLokal.photo.isEmpty()) {
+            java.io.File f = new java.io.File(
+                    new java.io.File(getFilesDir(), "profile_photos"), profilLokal.photo);
+            if (f.exists()) foto = android.graphics.BitmapFactory.decodeFile(f.getPath());
+        }
+        if (foto != null) {
+            ImageView iv = new ImageView(this);
+            iv.setImageBitmap(foto);
+            iv.setScaleType(ImageView.ScaleType.CENTER_CROP);
+            final int r = radiusDp;
+            iv.setOutlineProvider(new android.view.ViewOutlineProvider() {
+                @Override public void getOutline(View v, android.graphics.Outline o) {
+                    o.setRoundRect(0, 0, v.getWidth(), v.getHeight(), dp(r));
+                }
+            });
+            iv.setClipToOutline(true);
+            wadah.addView(iv, new FrameLayout.LayoutParams(dp(ukuranDp), dp(ukuranDp)));
+        } else {
+            int warna = ProfileStore.AURA[Math.abs(nama.hashCode()) % ProfileStore.AURA.length];
+            TextView av = new TextView(this);
+            av.setText(nama.trim().isEmpty() ? "?" : nama.trim().substring(0, 1).toUpperCase());
+            av.setTextColor(warna);
+            av.setTextSize(ukuranDp * 0.36f);
+            av.setTypeface(Fonts.bodySemibold(this));
+            av.setGravity(Gravity.CENTER);
+            GradientDrawable latar = new GradientDrawable();
+            latar.setColor(Color.argb(28, Color.red(warna), Color.green(warna), Color.blue(warna)));
+            latar.setCornerRadius(dp(radiusDp));
+            av.setBackground(latar);
+            wadah.addView(av, new FrameLayout.LayoutParams(dp(ukuranDp), dp(ukuranDp)));
+        }
+    }
+
+    private String teksStatusKepala() {
+        if (cerminTidur) return "Tidur";
+        if ("aktif".equals(lawanStatus) || "dibuka".equals(lawanStatus)) return "Aktif";
+        if ("tidur".equals(lawanStatus)) return "Tidur";
+        if ("belum".equals(lawanStatus)) return "Belum dibuka";
+        return "";
+    }
+
+    private void segarKepala() {
+        if (grup || ubinKepala == null) return;
+        isiUbin(ubinKepala, 40, 12);
+        if (titikStatus != null && titikStatus.getParent() != null) {
+            ((ViewGroup) titikStatus.getParent()).removeView(titikStatus);
+        }
+        titikStatus = new View(this);
+        GradientDrawable titik = new GradientDrawable();
+        titik.setShape(GradientDrawable.OVAL);
+        boolean bangun = !cerminTidur
+                && ("aktif".equals(lawanStatus) || "dibuka".equals(lawanStatus));
+        titik.setColor(bangun ? palet.green : INK3);
+        titik.setStroke(dp(2), PANEL);
+        titikStatus.setBackground(titik);
+        FrameLayout.LayoutParams dlp = new FrameLayout.LayoutParams(dp(10), dp(10));
+        dlp.gravity = Gravity.BOTTOM | Gravity.RIGHT;
+        titikStatus.setLayoutParams(dlp);
+        ubinKepala.addView(titikStatus);
+        if (namaTv != null) namaTv.setText(nama);
+        if (statusTv != null) statusTv.setText(teksStatusKepala());
+    }
+
+    private LinearLayout bangunBilahTidur() {
+        LinearLayout bilah = new LinearLayout(this);
+        bilah.setOrientation(LinearLayout.HORIZONTAL);
+        bilah.setGravity(Gravity.CENTER);
+        bilah.setBackgroundColor(PANEL);
+        bilah.setPadding(dp(12), dp(10), dp(12), dp(10));
+        LinearLayout pil = new LinearLayout(this);
+        pil.setOrientation(LinearLayout.HORIZONTAL);
+        pil.setGravity(Gravity.CENTER);
+        pil.setBackground(round(GRAY_BG, 999, 0));
+        pil.setPadding(dp(16), dp(12), dp(16), dp(12));
+        pil.setLayoutParams(new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        ImageView daya = new ImageView(this);
+        daya.setImageResource(R.drawable.ic_paket_daya);
+        daya.setColorFilter(INK2);
+        daya.setLayoutParams(new LinearLayout.LayoutParams(dp(18), dp(18)));
+        pil.addView(daya);
+        TextView t = tv("  Profil ini sedang tidur", 13, INK2, Fonts.regular(this));
+        pil.addView(t);
+        bilah.addView(pil);
+        return bilah;
+    }
+
+    /** Cermin tidur lokal tertaut (butir 5 arah VD): ruang tidak
+     *  ditutup paksa; komposer menjadi bilah tidur, garis sistem
+     *  ditambahkan sekali, dan ruang pulih sendiri saat profil
+     *  dibangunkan dari tempat lain. */
+    private void cerminkanTidur(boolean tidur) {
+        cerminTidur = tidur;
+        if (komposer != null) komposer.setVisibility(tidur ? View.GONE : View.VISIBLE);
+        if (bilahTidur != null) bilahTidur.setVisibility(tidur ? View.VISIBLE : View.GONE);
+        if (panelLampiran != null && tidur) panelLampiran.setVisibility(View.GONE);
+        if (tidur && !garisTidurSudah && kolom != null) {
+            garisTidurSudah = true;
+            String jam = new java.text.SimpleDateFormat("HH:mm",
+                    java.util.Locale.getDefault()).format(new java.util.Date());
+            TextView garis = tv(nama + " ditidurkan · " + jam, 12, INK3, Fonts.regular(this));
+            garis.setGravity(Gravity.CENTER);
+            LinearLayout.LayoutParams glp = new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            glp.topMargin = dp(8);
+            glp.bottomMargin = dp(8);
+            garis.setLayoutParams(glp);
+            kolom.addView(garis);
+            if (gulir != null) gulir.post(() -> gulir.fullScroll(View.FOCUS_DOWN));
+        }
+        segarKepala();
+    }
+
+    // ================= Tahap 4: sheet kontrol =================
+
+    private interface UbahProfilLokal { void ubah(ProfileStore.Profile p); }
+
+    /** Replika setia MainActivity.simpanProfil (tahap 4 mengizinkan
+     *  replika dengan risiko divergensi dicatat): pola yang sama,
+     *  muat semua, ubah yang id-nya sama, simpan. */
+    private void simpanProfilLokal(ProfileStore.Profile target, UbahProfilLokal u) {
+        java.util.List<ProfileStore.Profile> all = ProfileStore.load(this);
+        for (ProfileStore.Profile x : all) {
+            if (x.id.equals(target.id)) u.ubah(x);
+        }
+        u.ubah(target);
+        ProfileStore.save(this, all);
+    }
+
+    private void bukaSheet() {
+        if (profilLokal == null) return;
+        sheetDlg = new android.app.Dialog(this);
+        LinearLayout kartu = new LinearLayout(this);
+        kartu.setOrientation(LinearLayout.VERTICAL);
+        GradientDrawable latar = new GradientDrawable();
+        latar.setColor(palet.sheetBg);
+        latar.setCornerRadii(new float[]{dp(32), dp(32), dp(32), dp(32), 0, 0, 0, 0});
+        kartu.setBackground(latar);
+        kartu.setPadding(dp(20), dp(10), dp(20), dp(24));
+        LinearLayout pegangan = new LinearLayout(this);
+        pegangan.setGravity(Gravity.CENTER);
+        View peg = new View(this);
+        GradientDrawable pegLatar = new GradientDrawable();
+        pegLatar.setColor(INK3);
+        pegLatar.setCornerRadius(dp(3));
+        peg.setBackground(pegLatar);
+        peg.setLayoutParams(new LinearLayout.LayoutParams(dp(40), dp(5)));
+        pegangan.addView(peg);
+        pegangan.setPadding(0, dp(2), 0, dp(12));
+        kartu.addView(pegangan);
+        sheetIsi = new LinearLayout(this);
+        sheetIsi.setOrientation(LinearLayout.VERTICAL);
+        kartu.addView(sheetIsi);
+        sheetDlg.setContentView(kartu);
+        if (sheetDlg.getWindow() != null) {
+            sheetDlg.getWindow().setBackgroundDrawable(
+                    new android.graphics.drawable.ColorDrawable(Color.TRANSPARENT));
+            sheetDlg.getWindow().setLayout(ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT);
+            sheetDlg.getWindow().setGravity(Gravity.BOTTOM);
+            sheetDlg.getWindow().setSoftInputMode(
+                    android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
+        }
+        sheetKeUtama();
+        sheetDlg.show();
+    }
+
+    private void sheetGantiIsi(LinearLayout isiBaru) {
+        sheetIsi.removeAllViews();
+        sheetIsi.addView(isiBaru);
+        if (Ui.motionOk(this)) {
+            sheetIsi.setAlpha(0.4f);
+            sheetIsi.animate().alpha(1f).setDuration(160).setInterpolator(Ui.EASE).start();
+        }
+    }
+
+    private LinearLayout kepalaSheet(int ukuranUbin) {
+        LinearLayout kepala = new LinearLayout(this);
+        kepala.setOrientation(LinearLayout.HORIZONTAL);
+        kepala.setGravity(Gravity.CENTER_VERTICAL);
+        FrameLayout ubin = new FrameLayout(this);
+        ubin.setLayoutParams(new LinearLayout.LayoutParams(dp(ukuranUbin), dp(ukuranUbin)));
+        kepala.addView(ubin);
+        isiUbin(ubin, ukuranUbin, 16);
+        LinearLayout teks = new LinearLayout(this);
+        teks.setOrientation(LinearLayout.VERTICAL);
+        LinearLayout.LayoutParams tlp = new LinearLayout.LayoutParams(
+                0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+        tlp.leftMargin = dp(12);
+        teks.setLayoutParams(tlp);
+        TextView nm = tv(nama, 16, INK, Fonts.semibold(this));
+        nm.setMaxLines(1);
+        nm.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        teks.addView(nm);
+        TextView st = tv(teksStatusKepala(), 12, INK2, Fonts.regular(this));
+        teks.addView(st);
+        kepala.addView(teks);
+        boolean tidurLokal = profilLokal != null
+                && HubState.isSleeping(this, profilLokal.slot);
+        TextView chip = tv(tidurLokal ? "Tidur" : "Aktif", 11,
+                tidurLokal ? INK3 : palet.green, Fonts.semibold(this));
+        GradientDrawable chipLatar = new GradientDrawable();
+        chipLatar.setColor(tidurLokal ? GRAY_BG : palet.greenBg);
+        chipLatar.setCornerRadius(dp(999));
+        chip.setBackground(chipLatar);
+        chip.setPadding(dp(10), dp(4), dp(10), dp(4));
+        kepala.addView(chip);
+        return kepala;
+    }
+
+    private View barisAksiSheet(int ikon, String label, boolean merah, boolean pasif,
+                                 View.OnClickListener aksi) {
+        LinearLayout baris = new LinearLayout(this);
+        baris.setOrientation(LinearLayout.HORIZONTAL);
+        baris.setGravity(Gravity.CENTER_VERTICAL);
+        LinearLayout.LayoutParams blp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, dp(60));
+        blp.topMargin = dp(8);
+        baris.setLayoutParams(blp);
+        FrameLayout ubin = new FrameLayout(this);
+        ubin.setLayoutParams(new LinearLayout.LayoutParams(dp(40), dp(40)));
+        GradientDrawable ubinLatar = new GradientDrawable();
+        ubinLatar.setColor(merah ? palet.redBg : palet.sheetUbin);
+        ubinLatar.setCornerRadius(dp(12));
+        ubin.setBackground(ubinLatar);
+        ImageView iv = new ImageView(this);
+        iv.setImageResource(ikon);
+        iv.setColorFilter(merah ? palet.red : INK2);
+        FrameLayout.LayoutParams ilp = new FrameLayout.LayoutParams(dp(20), dp(20));
+        ilp.gravity = Gravity.CENTER;
+        iv.setLayoutParams(ilp);
+        ubin.addView(iv);
+        baris.addView(ubin);
+        TextView lb = tv(label, 14.5f, merah ? palet.red : INK, Fonts.bodySemibold(this));
+        LinearLayout.LayoutParams llp = new LinearLayout.LayoutParams(
+                0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+        llp.leftMargin = dp(12);
+        lb.setLayoutParams(llp);
+        baris.addView(lb);
+        if (!pasif) {
+            ImageView cev = new ImageView(this);
+            cev.setImageResource(R.drawable.ic_paket_chevron);
+            cev.setColorFilter(INK3);
+            cev.setLayoutParams(new LinearLayout.LayoutParams(dp(14), dp(14)));
+            baris.addView(cev);
+            baris.setOnClickListener(aksi);
+        }
+        return baris;
+    }
+
+    private void sheetKeUtama() {
+        LinearLayout isi = new LinearLayout(this);
+        isi.setOrientation(LinearLayout.VERTICAL);
+        isi.addView(kepalaSheet(56));
+        isi.addView(barisAksiSheet(R.drawable.ic_nav_profil, "Ganti nama", false, false,
+                v -> sheetKeGantiNama()));
+        isi.addView(barisAksiSheet(R.drawable.ic_paket_kamera, "Ganti foto", false, false,
+                v -> sheetKeGantiFoto()));
+        boolean tidurLokal = HubState.isSleeping(this, profilLokal.slot);
+        if (tidurLokal) {
+            isi.addView(barisAksiSheet(R.drawable.ic_paket_daya, "Sedang tidur", false, true, null));
+        } else {
+            isi.addView(barisAksiSheet(R.drawable.ic_paket_daya, "Tidurkan profil", true, false,
+                    v -> sheetKeKonfirmasiTidur()));
+        }
+        sheetGantiIsi(isi);
+    }
+
+    private TextView tombolSheet(String label, boolean isiAksen, boolean merahIsi) {
+        TextView b = tv(label, 14, Color.WHITE, Fonts.semibold(this));
+        b.setGravity(Gravity.CENTER);
+        int warna = merahIsi ? palet.red : NavBar.AKSEN;
+        b.setBackground(Ui.press(warna, warna, dp(12), 0));
+        b.setPadding(dp(18), dp(12), dp(18), dp(12));
+        return b;
+    }
+
+    private TextView tombolGhostSheet(String label) {
+        TextView b = tv(label, 14, INK2, Fonts.semibold(this));
+        b.setGravity(Gravity.CENTER);
+        b.setPadding(dp(18), dp(12), dp(18), dp(12));
+        return b;
+    }
+
+    private void sheetKeGantiNama() {
+        LinearLayout isi = new LinearLayout(this);
+        isi.setOrientation(LinearLayout.VERTICAL);
+        isi.addView(kepalaSheet(40));
+        final EditText kolomNama = new EditText(this);
+        kolomNama.setText(nama);
+        kolomNama.setSelection(nama.length());
+        kolomNama.setSingleLine(true);
+        kolomNama.setTextColor(INK);
+        kolomNama.setTextSize(15);
+        kolomNama.setTypeface(Fonts.regular(this));
+        kolomNama.setBackground(round(GRAY_BG, 14, 0));
+        kolomNama.setPadding(dp(14), dp(12), dp(14), dp(12));
+        LinearLayout.LayoutParams klp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        klp.topMargin = dp(16);
+        kolomNama.setLayoutParams(klp);
+        isi.addView(kolomNama);
+        final TextView galat = tv("", 12, palet.red, null);
+        galat.setVisibility(View.GONE);
+        isi.addView(galat);
+        LinearLayout tombol = new LinearLayout(this);
+        tombol.setOrientation(LinearLayout.HORIZONTAL);
+        tombol.setGravity(Gravity.RIGHT);
+        LinearLayout.LayoutParams tblp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        tblp.topMargin = dp(14);
+        tombol.setLayoutParams(tblp);
+        TextView batal = tombolGhostSheet("Batal");
+        batal.setOnClickListener(v -> sheetKeUtama());
+        tombol.addView(batal);
+        final TextView simpan = tombolSheet("Simpan", true, false);
+        tombol.addView(simpan);
+        isi.addView(tombol);
+        final Runnable segarSimpan = () -> {
+            String baru = kolomNama.getText().toString().trim();
+            boolean aktif = !baru.isEmpty() && !baru.equals(nama);
+            simpan.setEnabled(aktif);
+            simpan.setAlpha(aktif ? 1f : 0.45f);
+        };
+        kolomNama.addTextChangedListener(new android.text.TextWatcher() {
+            public void beforeTextChanged(CharSequence s, int a, int b, int c) {}
+            public void onTextChanged(CharSequence s, int a, int b, int c) { segarSimpan.run(); }
+            public void afterTextChanged(android.text.Editable s) {}
+        });
+        segarSimpan.run();
+        simpan.setOnClickListener(v -> {
+            String baru = kolomNama.getText().toString().trim();
+            if (baru.isEmpty() || baru.equals(nama)) return;
+            try {
+                simpanProfilLokal(profilLokal, x -> x.name = baru);
+                nama = baru;
+                if (namaTv != null) namaTv.setText(baru);
+                sheetKeUtama();
+            } catch (Exception e) {
+                galat.setText("Gagal menyimpan nama: " + e.getClass().getSimpleName());
+                galat.setVisibility(View.VISIBLE);
+            }
+        });
+        sheetGantiIsi(isi);
+        kolomNama.requestFocus();
+    }
+
+    private void sheetKeGantiFoto() {
+        LinearLayout isi = new LinearLayout(this);
+        isi.setOrientation(LinearLayout.VERTICAL);
+        isi.addView(kepalaSheet(40));
+        LinearLayout baris = new LinearLayout(this);
+        baris.setOrientation(LinearLayout.HORIZONTAL);
+        LinearLayout.LayoutParams blp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        blp.topMargin = dp(16);
+        baris.setLayoutParams(blp);
+        View galeri = ubinSumber(R.drawable.ic_paket_galeri, "Galeri", v -> {
+            android.content.Intent it = new android.content.Intent(
+                    android.content.Intent.ACTION_OPEN_DOCUMENT);
+            it.addCategory(android.content.Intent.CATEGORY_OPENABLE);
+            it.setType("image/*");
+            try { startActivityForResult(it, 8103); }
+            catch (Exception e) {
+                android.widget.Toast.makeText(this, "Pemilih berkas tidak tersedia",
+                        android.widget.Toast.LENGTH_SHORT).show();
+            }
+        });
+        baris.addView(galeri);
+        View kamera = ubinSumber(R.drawable.ic_paket_kamera, "Kamera", v -> {
+            kameraUntukProfil = true;
+            bukaKamera();
+        });
+        baris.addView(kamera);
+        isi.addView(baris);
+        if (profilLokal != null && !profilLokal.photo.isEmpty()) {
+            TextView hapus = tv("Hapus foto", 13, INK2, Fonts.semibold(this));
+            hapus.setGravity(Gravity.CENTER);
+            LinearLayout.LayoutParams hlp = new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            hlp.topMargin = dp(14);
+            hapus.setLayoutParams(hlp);
+            hapus.setOnClickListener(v -> {
+                try {
+                    simpanProfilLokal(profilLokal, x -> x.photo = "");
+                    segarKepala();
+                    sheetKeUtama();
+                } catch (Exception ignored) {}
+            });
+            isi.addView(hapus);
+        }
+        TextView batal = tombolGhostSheet("Batal");
+        batal.setGravity(Gravity.CENTER);
+        batal.setOnClickListener(v -> sheetKeUtama());
+        isi.addView(batal);
+        sheetGantiIsi(isi);
+    }
+
+    private void sheetKeKonfirmasiTidur() {
+        LinearLayout isi = new LinearLayout(this);
+        isi.setOrientation(LinearLayout.VERTICAL);
+        isi.setGravity(Gravity.CENTER_HORIZONTAL);
+        FrameLayout ubin = new FrameLayout(this);
+        ubin.setLayoutParams(new LinearLayout.LayoutParams(dp(56), dp(56)));
+        GradientDrawable ubinLatar = new GradientDrawable();
+        ubinLatar.setColor(palet.redBg);
+        ubinLatar.setCornerRadius(dp(16));
+        ubin.setBackground(ubinLatar);
+        ImageView iv = new ImageView(this);
+        iv.setImageResource(R.drawable.ic_paket_daya);
+        iv.setColorFilter(palet.red);
+        FrameLayout.LayoutParams ilp = new FrameLayout.LayoutParams(dp(26), dp(26));
+        ilp.gravity = Gravity.CENTER;
+        iv.setLayoutParams(ilp);
+        ubin.addView(iv);
+        isi.addView(ubin);
+        TextView judul = tv("Tidurkan " + nama + "?", 15.5f, INK, Fonts.semibold(this));
+        judul.setGravity(Gravity.CENTER);
+        LinearLayout.LayoutParams jlp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        jlp.topMargin = dp(14);
+        judul.setLayoutParams(jlp);
+        isi.addView(judul);
+        TextView penjelasan = tv("Profil " + nama + " di HP ini akan tidur. Ruang ini "
+                + "mengikuti keadaan profil itu dan tidak bisa dipakai berkirim pesan "
+                + "sampai " + nama + " dibangunkan dari daftar profil atau Hub.",
+                12.5f, INK2, Fonts.regular(this));
+        penjelasan.setGravity(Gravity.CENTER);
+        penjelasan.setLineSpacing(0, 1.35f);
+        LinearLayout.LayoutParams plp2 = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        plp2.topMargin = dp(8);
+        penjelasan.setLayoutParams(plp2);
+        isi.addView(penjelasan);
+        LinearLayout tombol = new LinearLayout(this);
+        tombol.setOrientation(LinearLayout.HORIZONTAL);
+        tombol.setGravity(Gravity.RIGHT);
+        LinearLayout.LayoutParams tblp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        tblp.topMargin = dp(16);
+        tombol.setLayoutParams(tblp);
+        TextView batal = tombolGhostSheet("Batal");
+        batal.setOnClickListener(v -> sheetKeUtama());
+        tombol.addView(batal);
+        TextView tidurkan = tombolSheet("Tidurkan", false, true);
+        tidurkan.setOnClickListener(v -> {
+            HubState.requestSleep(this, profilLokal.slot);
+            sheetKeBerhasil();
+        });
+        tombol.addView(tidurkan);
+        isi.addView(tombol);
+        sheetGantiIsi(isi);
+    }
+
+    private void sheetKeBerhasil() {
+        LinearLayout isi = new LinearLayout(this);
+        isi.setOrientation(LinearLayout.VERTICAL);
+        isi.setGravity(Gravity.CENTER_HORIZONTAL);
+        isi.setPadding(0, dp(18), 0, dp(18));
+        FrameLayout medali = new FrameLayout(this);
+        medali.setLayoutParams(new LinearLayout.LayoutParams(dp(56), dp(56)));
+        GradientDrawable medaliLatar = new GradientDrawable();
+        medaliLatar.setShape(GradientDrawable.OVAL);
+        medaliLatar.setColor(palet.greenBg);
+        medali.setBackground(medaliLatar);
+        ImageView centang = new ImageView(this);
+        centang.setImageResource(R.drawable.ic_paket_centang);
+        centang.setColorFilter(palet.green);
+        FrameLayout.LayoutParams clp = new FrameLayout.LayoutParams(dp(28), dp(28));
+        clp.gravity = Gravity.CENTER;
+        centang.setLayoutParams(clp);
+        medali.addView(centang);
+        isi.addView(medali);
+        TextView t = tv(nama + " tidur", 15, INK, Fonts.semibold(this));
+        LinearLayout.LayoutParams tlp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        tlp.topMargin = dp(12);
+        t.setLayoutParams(tlp);
+        isi.addView(t);
+        sheetGantiIsi(isi);
+        handler.postDelayed(() -> {
+            if (sheetDlg != null && sheetDlg.isShowing()) sheetDlg.dismiss();
+            cerminkanTidur(true);
+        }, 900);
+    }
+
+    /** Pipa foto profil 512px yang sama dengan MainActivity:
+     *  perskalaan, simpan ke profile_photos, catat lewat
+     *  simpanProfilLokal. */
+    private void simpanFotoProfil(android.graphics.Bitmap bmp) throws Exception {
+        int maks = Math.max(bmp.getWidth(), bmp.getHeight());
+        if (maks > 512) {
+            float skala = 512f / maks;
+            bmp = android.graphics.Bitmap.createScaledBitmap(bmp,
+                    Math.max(1, (int) (bmp.getWidth() * skala)),
+                    Math.max(1, (int) (bmp.getHeight() * skala)), true);
+        }
+        java.io.File dir = new java.io.File(getFilesDir(), "profile_photos");
+        if (!dir.exists()) dir.mkdirs();
+        String namaBerkas = "foto-" + Math.abs(profilLokal.id.hashCode()) + ".jpg";
+        try (java.io.FileOutputStream out = new java.io.FileOutputStream(
+                new java.io.File(dir, namaBerkas))) {
+            bmp.compress(android.graphics.Bitmap.CompressFormat.JPEG, 88, out);
+        }
+        final String nm = namaBerkas;
+        simpanProfilLokal(profilLokal, x -> x.photo = nm);
+        segarKepala();
+        if (sheetDlg != null && sheetDlg.isShowing()) sheetKeUtama();
     }
 
     private void segarBisu() {
@@ -278,7 +880,19 @@ public class BridgeRoomActivity extends TabDasar {
         new Thread(() -> {
             JSONObject r = JembatanKlien.get(this, "/v1/conversations/" + convId, 4000, 8000);
             JSONObject pr = JembatanKlien.get(this, "/v1/profiles", 4000, 8000);
-            if (pr != null) fotoMap = petaFoto(pr.optJSONArray("profil"));
+            if (pr != null) {
+                fotoMap = petaFoto(pr.optJSONArray("profil"));
+                JSONArray pa = pr.optJSONArray("profil");
+                if (pa != null) {
+                    for (int i = 0; i < pa.length(); i++) {
+                        JSONObject p = pa.optJSONObject(i);
+                        if (p != null && lawan.equals(p.optString("id"))) {
+                            lawanStatus = p.optString("status", "");
+                        }
+                    }
+                }
+            }
+            handler.post(() -> segarKepala());
             handler.post(() -> {
                 if (r == null) {
                     // Offline: the transcript stays; only the ribbon shows.
@@ -649,6 +1263,17 @@ public class BridgeRoomActivity extends TabDasar {
         android.content.Intent it = new android.content.Intent(
                 android.provider.MediaStore.ACTION_IMAGE_CAPTURE);
         kameraUri = null;
+        // Perbaikan cacat kamera (paket poles 1.3 tahap 6): penangan
+        // intent diperiksa SEBELUM membuka; kegagalan MediaStore
+        // jatuh ke tangkapan thumbnail (jalur hasil 8102 tanpa uri);
+        // pengecualian asli dicatat ke log, tidak ditelan.
+        if (it.resolveActivity(getPackageManager()) == null) {
+            android.util.Log.e("OsvynKamera",
+                    "tidak ada penangan ACTION_IMAGE_CAPTURE di perangkat ini");
+            android.widget.Toast.makeText(this, "Kamera tidak tersedia di perangkat ini",
+                    android.widget.Toast.LENGTH_SHORT).show();
+            return;
+        }
         if (android.os.Build.VERSION.SDK_INT >= 29) {
             try {
                 android.content.ContentValues cv = new android.content.ContentValues();
@@ -660,14 +1285,24 @@ public class BridgeRoomActivity extends TabDasar {
                 cv.put(android.provider.MediaStore.Images.Media.IS_PENDING, 1);
                 kameraUri = getContentResolver().insert(
                         android.provider.MediaStore.Images.Media.EXTERNAL_CONTENT_URI, cv);
-                if (kameraUri != null) it.putExtra(android.provider.MediaStore.EXTRA_OUTPUT, kameraUri);
+                if (kameraUri != null) {
+                    it.putExtra(android.provider.MediaStore.EXTRA_OUTPUT, kameraUri);
+                } else {
+                    android.util.Log.w("OsvynKamera",
+                            "MediaStore insert mengembalikan null; jatuh ke thumbnail");
+                }
             } catch (Exception e) {
+                android.util.Log.w("OsvynKamera", "MediaStore gagal ("
+                        + e.getClass().getName() + "): " + e.getMessage()
+                        + "; jatuh ke thumbnail");
                 kameraUri = null;
             }
         }
         try {
             startActivityForResult(it, 8102);
         } catch (Exception e) {
+            android.util.Log.e("OsvynKamera", "buka kamera gagal ("
+                    + e.getClass().getName() + "): " + e.getMessage());
             android.widget.Toast.makeText(this, "Kamera tidak tersedia",
                     android.widget.Toast.LENGTH_SHORT).show();
         }
@@ -680,6 +1315,54 @@ public class BridgeRoomActivity extends TabDasar {
             if (requestCode == 8102 && kameraUri != null) {
                 try { getContentResolver().delete(kameraUri, null, null); } catch (Exception ignored) {}
                 kameraUri = null;
+            }
+            kameraUntukProfil = false;
+            return;
+        }
+        if (requestCode == 8103 && data != null && data.getData() != null) {
+            // Foto profil dari galeri (sheet tahap 4, kode 8103
+            // terpisah dari 8101 galeri lampiran).
+            try {
+                android.graphics.Bitmap bmp;
+                try (java.io.InputStream in = getContentResolver().openInputStream(data.getData())) {
+                    bmp = android.graphics.BitmapFactory.decodeStream(in);
+                }
+                if (bmp == null) throw new Exception("gambar tidak terbaca");
+                simpanFotoProfil(bmp);
+            } catch (Exception e) {
+                android.widget.Toast.makeText(this, "Foto gagal dipasang",
+                        android.widget.Toast.LENGTH_SHORT).show();
+            }
+            return;
+        }
+        if (requestCode == 8102 && kameraUntukProfil) {
+            // Jalur kamera yang sama dengan panel Lampirkan
+            // (bukaKamera), dialihkan ke foto profil oleh sheet.
+            kameraUntukProfil = false;
+            if (kameraUri != null) {
+                try {
+                    android.content.ContentValues cv = new android.content.ContentValues();
+                    cv.put(android.provider.MediaStore.Images.Media.IS_PENDING, 0);
+                    getContentResolver().update(kameraUri, cv, null, null);
+                    android.graphics.Bitmap bmp;
+                    try (java.io.InputStream in = getContentResolver().openInputStream(kameraUri)) {
+                        bmp = android.graphics.BitmapFactory.decodeStream(in);
+                    }
+                    kameraUri = null;
+                    if (bmp == null) throw new Exception("gambar tidak terbaca");
+                    simpanFotoProfil(bmp);
+                } catch (Exception e) {
+                    android.widget.Toast.makeText(this, "Foto gagal dipasang",
+                            android.widget.Toast.LENGTH_SHORT).show();
+                }
+            } else if (data != null && data.getExtras() != null
+                    && data.getExtras().get("data") instanceof android.graphics.Bitmap) {
+                try {
+                    simpanFotoProfil((android.graphics.Bitmap) data.getExtras().get("data"));
+                } catch (Exception e) {
+                    android.widget.Toast.makeText(this, "Foto gagal dipasang",
+                            android.widget.Toast.LENGTH_SHORT).show();
+                }
             }
             return;
         }
