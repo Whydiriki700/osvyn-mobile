@@ -8,15 +8,17 @@
 
 Osvyn Mobile is the Android app for Muse users with many accounts: up to 10 Muse accounts in one app, every account in its own isolated profile with its own login session.
 
-**Version 1.9.14 · Android only · MIT License · FREE**
+**Version 1.9.15 · Android only · MIT License · FREE**
 
 ## How to get the APK
 
-The full app source is in this repo under the MIT License, open to contributors. See CONTRIBUTING.md and CHANGELOG.md. The APK is delivered only in the Osvyn Telegram bot, after your star screenshot is verified:
+The full app source is in this repo under the MIT License, open to contributors. See CONTRIBUTING.md and CHANGELOG.md.
 
-1. Follow the channel: https://t.me/osvynofficial
-2. Star this repo
-3. Open the bot: https://t.me/osvynofficialbot — The Product → Osvyn Mobile → "I have starred it", then send a screenshot of your star
-4. After verification, the APK (v1.9.14) is sent to you in the bot chat
+Osvyn Mobile is free, there is no paid edition, up to 10 accounts. It is written in Java for Android, not Kotlin. GitHub languages for this repo are Java and Shell.
+
+Download the APK from GitHub Releases, or from Telegram: channel https://t.me/osvynofficial and bot https://t.me/osvynofficialbot.
+
+Fork and build: fork this repo, place your own debug.keystore locally, set OSVYN_KEYSTORE_PASS, then run build-manual.sh. Never commit keystores or secrets. Contributions are welcome through pull requests.
+
 
 Free under the MIT License. This release and its condition are for the mobile version only.

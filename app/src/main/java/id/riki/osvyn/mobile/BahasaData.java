@@ -3,7 +3,7 @@ package id.riki.osvyn.mobile;
 import java.util.HashMap;
 import java.util.Map;
 
-/** Kamus 14 bahasa antarmuka 1.9.14, 487 teks per bahasa. */
+/** Kamus 14 bahasa antarmuka 1.9.15, 488 teks per bahasa. */
 final class BahasaData {
     private BahasaData() {}
     private static final Map<String, Map<String, String>> SEMUA = new HashMap<String, Map<String, String>>();
@@ -481,6 +481,7 @@ final class BahasaData {
         m.put("Keluar", "Log out");
         m.put("Sudah keluar, silakan log in kembali", "Logged out, please log in again");
         m.put("Menu profil: keluar dan log in kembali jelas di sheet profil, sesi profil itu saja dibersihkan.", "Profile menu: log out and log in again is clear in the profile sheet, only that profile session is cleared.");
+        m.put("Osvyn Mobile gratis dan open source MIT, sampai 10 akun, tidak ada edisi berbayar.", "Osvyn Mobile is free and open source MIT, up to 10 accounts, no paid edition.");
         m.put("Dipakai", "In use");
         return m;
     }
@@ -952,6 +953,7 @@ final class BahasaData {
         m.put("Keluar", "Đăng xuất");
         m.put("Sudah keluar, silakan log in kembali", "Đã đăng xuất, vui lòng đăng nhập lại");
         m.put("Menu profil: keluar dan log in kembali jelas di sheet profil, sesi profil itu saja dibersihkan.", "Menu hồ sơ: đăng xuất và đăng nhập lại rõ ràng trong bảng hồ sơ, chỉ phiên hồ sơ đó được xóa.");
+        m.put("Osvyn Mobile gratis dan open source MIT, sampai 10 akun, tidak ada edisi berbayar.", "Osvyn Mobile miễn phí và mã nguồn mở MIT, tối đa 10 tài khoản, không có bản trả phí.");
         m.put("Dipakai", "Đang dùng");
         return m;
     }
@@ -1419,6 +1421,7 @@ final class BahasaData {
         m.put("Keluar", "ออกจากระบบ");
         m.put("Sudah keluar, silakan log in kembali", "ออกจากระบบแล้ว โปรดเข้าสู่ระบบอีกครั้ง");
         m.put("Menu profil: keluar dan log in kembali jelas di sheet profil, sesi profil itu saja dibersihkan.", "เมนูโปรไฟล์: ออกจากระบบและเข้าสู่ระบบอีกครั้งชัดเจนในชีตโปรไฟล์ ล้างเฉพาะเซสชันโปรไฟล์นั้น");
+        m.put("Osvyn Mobile gratis dan open source MIT, sampai 10 akun, tidak ada edisi berbayar.", "Osvyn Mobile ฟรีและโอเพนซอร์ส MIT สูงสุด 10 บัญชี ไม่มีรุ่นเสียเงิน");
         m.put("Dipakai", "กำลังใช้");
         return m;
     }
@@ -1757,6 +1760,7 @@ final class BahasaData {
         m.put("Keluar", "Log keluar");
         m.put("Sudah keluar, silakan log in kembali", "Sudah log keluar, sila log masuk semula");
         m.put("Menu profil: keluar dan log in kembali jelas di sheet profil, sesi profil itu saja dibersihkan.", "Menu profil: log keluar dan log masuk semula jelas dalam helaian profil, sesi profil itu sahaja dibersihkan.");
+        m.put("Osvyn Mobile gratis dan open source MIT, sampai 10 akun, tidak ada edisi berbayar.", "Osvyn Mobile percuma dan sumber terbuka MIT, sehingga 10 akaun, tiada edisi berbayar.");
         m.put("Dipakai", "Digunakan");
         return m;
     }
@@ -2214,6 +2218,7 @@ final class BahasaData {
         m.put("Keluar", "Mag-log out");
         m.put("Sudah keluar, silakan log in kembali", "Naka-log out na, mag-log in ulit");
         m.put("Menu profil: keluar dan log in kembali jelas di sheet profil, sesi profil itu saja dibersihkan.", "Menu ng profile: malinaw ang mag-log out at mag-log in ulit sa profile sheet, session lang ng profile na iyon ang nililinis.");
+        m.put("Osvyn Mobile gratis dan open source MIT, sampai 10 akun, tidak ada edisi berbayar.", "Libre at open source MIT ang Osvyn Mobile, hanggang 10 account, walang bayad na edisyon.");
         m.put("Dipakai", "Ginagamit");
         return m;
     }
@@ -2682,6 +2687,7 @@ final class BahasaData {
         m.put("Keluar", "退出");
         m.put("Sudah keluar, silakan log in kembali", "已退出，请重新登录");
         m.put("Menu profil: keluar dan log in kembali jelas di sheet profil, sesi profil itu saja dibersihkan.", "资料菜单：资料面板中清楚显示退出并重新登录，仅清除该资料会话。");
+        m.put("Osvyn Mobile gratis dan open source MIT, sampai 10 akun, tidak ada edisi berbayar.", "Osvyn Mobile 免费且 MIT 开源，最多 10 个账户，没有付费版。");
         m.put("Dipakai", "使用中");
         return m;
     }
@@ -3151,6 +3157,7 @@ final class BahasaData {
         m.put("Keluar", "登出");
         m.put("Sudah keluar, silakan log in kembali", "已登出，請重新登入");
         m.put("Menu profil: keluar dan log in kembali jelas di sheet profil, sesi profil itu saja dibersihkan.", "個人資料選單：個人資料面板中清楚顯示登出並重新登入，僅清除該工作階段。");
+        m.put("Osvyn Mobile gratis dan open source MIT, sampai 10 akun, tidak ada edisi berbayar.", "Osvyn Mobile 免費且 MIT 開源，最多 10 個帳戶，沒有付費版。");
         m.put("Dipakai", "使用中");
         return m;
     }
@@ -3624,6 +3631,7 @@ final class BahasaData {
         m.put("Keluar", "ログアウト");
         m.put("Sudah keluar, silakan log in kembali", "ログアウトしました。再ログインしてください");
         m.put("Menu profil: keluar dan log in kembali jelas di sheet profil, sesi profil itu saja dibersihkan.", "プロフィールメニュー：プロフィールシートにログアウトと再ログインが明確にあり、そのセッションだけが消去されます。");
+        m.put("Osvyn Mobile gratis dan open source MIT, sampai 10 akun, tidak ada edisi berbayar.", "Osvyn Mobile は無料で MIT オープンソース、最大10アカウント、有料版はありません。");
         m.put("Dipakai", "使用中");
         return m;
     }
@@ -4093,6 +4101,7 @@ final class BahasaData {
         m.put("Keluar", "로그아웃");
         m.put("Sudah keluar, silakan log in kembali", "로그아웃되었습니다. 다시 로그인하세요");
         m.put("Menu profil: keluar dan log in kembali jelas di sheet profil, sesi profil itu saja dibersihkan.", "프로필 메뉴: 프로필 시트에 로그아웃하고 다시 로그인이 명확하며 해당 세션만 지워집니다.");
+        m.put("Osvyn Mobile gratis dan open source MIT, sampai 10 akun, tidak ada edisi berbayar.", "Osvyn Mobile은 무료 MIT 오픈소스이며 최대 10개 계정, 유료 에디션은 없습니다.");
         m.put("Dipakai", "사용 중");
         return m;
     }
@@ -4561,6 +4570,7 @@ final class BahasaData {
         m.put("Keluar", "लॉग आउट");
         m.put("Sudah keluar, silakan log in kembali", "लॉग आउट हो गया, फिर लॉग इन करें");
         m.put("Menu profil: keluar dan log in kembali jelas di sheet profil, sesi profil itu saja dibersihkan.", "प्रोफ़ाइल मेनू: प्रोफ़ाइल शीट में लॉग आउट और फिर लॉग इन स्पष्ट है, केवल उसी सत्र को साफ़ किया जाता है।");
+        m.put("Osvyn Mobile gratis dan open source MIT, sampai 10 akun, tidak ada edisi berbayar.", "Osvyn Mobile मुफ़्त और MIT ओपन सोर्स है, 10 खातों तक, कोई सशुल्क संस्करण नहीं।");
         m.put("Dipakai", "उपयोग में");
         return m;
     }
@@ -5029,6 +5039,7 @@ final class BahasaData {
         m.put("Keluar", "লগ আউট");
         m.put("Sudah keluar, silakan log in kembali", "লগ আউট হয়েছে, আবার লগ ইন করুন");
         m.put("Menu profil: keluar dan log in kembali jelas di sheet profil, sesi profil itu saja dibersihkan.", "প্রোফাইল মেনু: প্রোফাইল শীটে লগ আউট ও আবার লগ ইন স্পষ্ট, শুধু সেই সেশন পরিষ্কার হয়।");
+        m.put("Osvyn Mobile gratis dan open source MIT, sampai 10 akun, tidak ada edisi berbayar.", "Osvyn Mobile বিনামূল্যে এবং MIT ওপেন সোর্স, ১০টি অ্যাকাউন্ট পর্যন্ত, কোনো পেইড সংস্করণ নেই।");
         m.put("Dipakai", "ব্যবহার হচ্ছে");
         return m;
     }
@@ -5493,6 +5504,7 @@ final class BahasaData {
         m.put("Keluar", "ထွက်ပါ");
         m.put("Sudah keluar, silakan log in kembali", "ထွက်ပြီးပါပြီ၊ ပြန်ဝင်ပါ");
         m.put("Menu profil: keluar dan log in kembali jelas di sheet profil, sesi profil itu saja dibersihkan.", "ပရိုဖိုင် menu: ပရိုဖိုင် sheet တွင် ထွက်ပြီး ပြန်ဝင်ရန် ရှင်းလင်းသည်၊ ထို session သာ ရှင်းသည်။");
+        m.put("Osvyn Mobile gratis dan open source MIT, sampai 10 akun, tidak ada edisi berbayar.", "Osvyn Mobile သည် အခမဲ့ MIT open source ဖြစ်ပြီး အကောင့် ၁၀ ခုအထိ၊ အခပေးဗားရှင်း မရှိပါ။");
         m.put("Dipakai", "အသုံးပြုနေသည်");
         return m;
     }
@@ -5961,6 +5973,7 @@ final class BahasaData {
         m.put("Keluar", "ចេញ");
         m.put("Sudah keluar, silakan log in kembali", "បានចេញហើយ សូមចូលវិញ");
         m.put("Menu profil: keluar dan log in kembali jelas di sheet profil, sesi profil itu saja dibersihkan.", "ម៉ឺនុយប្រវត្តិរូប៖ ចេញហើយចូលវិញច្បាស់នៅក្នុងសន្លឹកប្រវត្តិរូប សម្អាតតែសម័យនោះ។");
+        m.put("Osvyn Mobile gratis dan open source MIT, sampai 10 akun, tidak ada edisi berbayar.", "Osvyn Mobile ឥតគិតថ្លៃ និង MIT open source រហូតដល់ 10 គណនី គ្មានកំណែបង់ប្រាក់។");
         m.put("Dipakai", "កំពុងប្រើ");
         return m;
     }

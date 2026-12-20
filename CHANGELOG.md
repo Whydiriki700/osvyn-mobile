@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.9.15, 2026-12-20
+Free and open source MIT, up to 10 accounts, no paid edition. Java Android.
+
 ## 1.9.14, 2026-12-20
 Profile sheet log out and log in again, only that profile session is cleared.
 
