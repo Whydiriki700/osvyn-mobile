@@ -3,7 +3,7 @@ package id.riki.osvyn.mobile;
 import java.util.HashMap;
 import java.util.Map;
 
-/** Kamus 14 bahasa antarmuka 1.9.15, 488 teks per bahasa. */
+/** Kamus 14 bahasa antarmuka 1.9.16, 490 teks per bahasa. */
 final class BahasaData {
     private BahasaData() {}
     private static final Map<String, Map<String, String>> SEMUA = new HashMap<String, Map<String, String>>();
@@ -482,6 +482,8 @@ final class BahasaData {
         m.put("Sudah keluar, silakan log in kembali", "Logged out, please log in again");
         m.put("Menu profil: keluar dan log in kembali jelas di sheet profil, sesi profil itu saja dibersihkan.", "Profile menu: log out and log in again is clear in the profile sheet, only that profile session is cleared.");
         m.put("Osvyn Mobile gratis dan open source MIT, sampai 10 akun, tidak ada edisi berbayar.", "Osvyn Mobile is free and open source MIT, up to 10 accounts, no paid edition.");
+        m.put("Memuat terlalu lama, jaringan atau halaman belum selesai", "Loading took too long, network or page not finished");
+        m.put("Profil tidak lagi layar putih kosong tanpa akhir: batas muat 20 detik dengan kartu muat ulang, permukaan digambar ulang sesudah halaman selesai.", "Profile no longer stays blank white forever: 20 second load limit with reload card, surface repainted after page finishes.");
         m.put("Dipakai", "In use");
         return m;
     }
@@ -954,6 +956,8 @@ final class BahasaData {
         m.put("Sudah keluar, silakan log in kembali", "Đã đăng xuất, vui lòng đăng nhập lại");
         m.put("Menu profil: keluar dan log in kembali jelas di sheet profil, sesi profil itu saja dibersihkan.", "Menu hồ sơ: đăng xuất và đăng nhập lại rõ ràng trong bảng hồ sơ, chỉ phiên hồ sơ đó được xóa.");
         m.put("Osvyn Mobile gratis dan open source MIT, sampai 10 akun, tidak ada edisi berbayar.", "Osvyn Mobile miễn phí và mã nguồn mở MIT, tối đa 10 tài khoản, không có bản trả phí.");
+        m.put("Memuat terlalu lama, jaringan atau halaman belum selesai", "Tải quá lâu, mạng hoặc trang chưa xong");
+        m.put("Profil tidak lagi layar putih kosong tanpa akhir: batas muat 20 detik dengan kartu muat ulang, permukaan digambar ulang sesudah halaman selesai.", "Hồ sơ không còn trắng trống vô tận: giới hạn tải 20 giây với thẻ tải lại, bề mặt vẽ lại sau khi trang xong.");
         m.put("Dipakai", "Đang dùng");
         return m;
     }
@@ -1422,6 +1426,8 @@ final class BahasaData {
         m.put("Sudah keluar, silakan log in kembali", "ออกจากระบบแล้ว โปรดเข้าสู่ระบบอีกครั้ง");
         m.put("Menu profil: keluar dan log in kembali jelas di sheet profil, sesi profil itu saja dibersihkan.", "เมนูโปรไฟล์: ออกจากระบบและเข้าสู่ระบบอีกครั้งชัดเจนในชีตโปรไฟล์ ล้างเฉพาะเซสชันโปรไฟล์นั้น");
         m.put("Osvyn Mobile gratis dan open source MIT, sampai 10 akun, tidak ada edisi berbayar.", "Osvyn Mobile ฟรีและโอเพนซอร์ส MIT สูงสุด 10 บัญชี ไม่มีรุ่นเสียเงิน");
+        m.put("Memuat terlalu lama, jaringan atau halaman belum selesai", "โหลดนานเกินไป เครือข่ายหรือหน้ายังไม่เสร็จ");
+        m.put("Profil tidak lagi layar putih kosong tanpa akhir: batas muat 20 detik dengan kartu muat ulang, permukaan digambar ulang sesudah halaman selesai.", "โปรไฟล์ไม่ขาวว่างไม่สิ้นสุดอีกต่อไป: จำกัดโหลด 20 วินาทีพร้อมการ์ดโหลดใหม่ วาดพื้นผิวใหม่หลังหน้าเสร็จ");
         m.put("Dipakai", "กำลังใช้");
         return m;
     }
@@ -1761,6 +1767,8 @@ final class BahasaData {
         m.put("Sudah keluar, silakan log in kembali", "Sudah log keluar, sila log masuk semula");
         m.put("Menu profil: keluar dan log in kembali jelas di sheet profil, sesi profil itu saja dibersihkan.", "Menu profil: log keluar dan log masuk semula jelas dalam helaian profil, sesi profil itu sahaja dibersihkan.");
         m.put("Osvyn Mobile gratis dan open source MIT, sampai 10 akun, tidak ada edisi berbayar.", "Osvyn Mobile percuma dan sumber terbuka MIT, sehingga 10 akaun, tiada edisi berbayar.");
+        m.put("Memuat terlalu lama, jaringan atau halaman belum selesai", "Memuat terlalu lama, rangkaian atau halaman belum selesai");
+        m.put("Profil tidak lagi layar putih kosong tanpa akhir: batas muat 20 detik dengan kartu muat ulang, permukaan digambar ulang sesudah halaman selesai.", "Profil tidak lagi putih kosong tanpa akhir: had muat 20 saat dengan kad muat semula, permukaan dilukis semula selepas halaman selesai.");
         m.put("Dipakai", "Digunakan");
         return m;
     }
@@ -2219,6 +2227,8 @@ final class BahasaData {
         m.put("Sudah keluar, silakan log in kembali", "Naka-log out na, mag-log in ulit");
         m.put("Menu profil: keluar dan log in kembali jelas di sheet profil, sesi profil itu saja dibersihkan.", "Menu ng profile: malinaw ang mag-log out at mag-log in ulit sa profile sheet, session lang ng profile na iyon ang nililinis.");
         m.put("Osvyn Mobile gratis dan open source MIT, sampai 10 akun, tidak ada edisi berbayar.", "Libre at open source MIT ang Osvyn Mobile, hanggang 10 account, walang bayad na edisyon.");
+        m.put("Memuat terlalu lama, jaringan atau halaman belum selesai", "Masyadong matagal mag-load, hindi pa tapos ang network o page");
+        m.put("Profil tidak lagi layar putih kosong tanpa akhir: batas muat 20 detik dengan kartu muat ulang, permukaan digambar ulang sesudah halaman selesai.", "Hindi na mananatiling puting blangko ang profile: 20 segundong limit sa load na may reload card, muling iginuguhit ang surface pagkatapos ng page.");
         m.put("Dipakai", "Ginagamit");
         return m;
     }
@@ -2688,6 +2698,8 @@ final class BahasaData {
         m.put("Sudah keluar, silakan log in kembali", "已退出，请重新登录");
         m.put("Menu profil: keluar dan log in kembali jelas di sheet profil, sesi profil itu saja dibersihkan.", "资料菜单：资料面板中清楚显示退出并重新登录，仅清除该资料会话。");
         m.put("Osvyn Mobile gratis dan open source MIT, sampai 10 akun, tidak ada edisi berbayar.", "Osvyn Mobile 免费且 MIT 开源，最多 10 个账户，没有付费版。");
+        m.put("Memuat terlalu lama, jaringan atau halaman belum selesai", "加载时间过长，网络或页面未完成");
+        m.put("Profil tidak lagi layar putih kosong tanpa akhir: batas muat 20 detik dengan kartu muat ulang, permukaan digambar ulang sesudah halaman selesai.", "资料不再无限空白：20 秒加载上限并显示重新加载卡片，页面完成后重绘表面。");
         m.put("Dipakai", "使用中");
         return m;
     }
@@ -3158,6 +3170,8 @@ final class BahasaData {
         m.put("Sudah keluar, silakan log in kembali", "已登出，請重新登入");
         m.put("Menu profil: keluar dan log in kembali jelas di sheet profil, sesi profil itu saja dibersihkan.", "個人資料選單：個人資料面板中清楚顯示登出並重新登入，僅清除該工作階段。");
         m.put("Osvyn Mobile gratis dan open source MIT, sampai 10 akun, tidak ada edisi berbayar.", "Osvyn Mobile 免費且 MIT 開源，最多 10 個帳戶，沒有付費版。");
+        m.put("Memuat terlalu lama, jaringan atau halaman belum selesai", "載入時間過長，網路或頁面未完成");
+        m.put("Profil tidak lagi layar putih kosong tanpa akhir: batas muat 20 detik dengan kartu muat ulang, permukaan digambar ulang sesudah halaman selesai.", "個人資料不再無限空白：20 秒載入上限並顯示重新載入卡片，頁面完成後重繪表面。");
         m.put("Dipakai", "使用中");
         return m;
     }
@@ -3632,6 +3646,8 @@ final class BahasaData {
         m.put("Sudah keluar, silakan log in kembali", "ログアウトしました。再ログインしてください");
         m.put("Menu profil: keluar dan log in kembali jelas di sheet profil, sesi profil itu saja dibersihkan.", "プロフィールメニュー：プロフィールシートにログアウトと再ログインが明確にあり、そのセッションだけが消去されます。");
         m.put("Osvyn Mobile gratis dan open source MIT, sampai 10 akun, tidak ada edisi berbayar.", "Osvyn Mobile は無料で MIT オープンソース、最大10アカウント、有料版はありません。");
+        m.put("Memuat terlalu lama, jaringan atau halaman belum selesai", "読み込みが長すぎます。ネットワークまたはページが未完了です");
+        m.put("Profil tidak lagi layar putih kosong tanpa akhir: batas muat 20 detik dengan kartu muat ulang, permukaan digambar ulang sesudah halaman selesai.", "プロフィールが白い空白のままになりません：20秒の読み込み上限と再読み込みカード、ページ完了後に再描画します。");
         m.put("Dipakai", "使用中");
         return m;
     }
@@ -4102,6 +4118,8 @@ final class BahasaData {
         m.put("Sudah keluar, silakan log in kembali", "로그아웃되었습니다. 다시 로그인하세요");
         m.put("Menu profil: keluar dan log in kembali jelas di sheet profil, sesi profil itu saja dibersihkan.", "프로필 메뉴: 프로필 시트에 로그아웃하고 다시 로그인이 명확하며 해당 세션만 지워집니다.");
         m.put("Osvyn Mobile gratis dan open source MIT, sampai 10 akun, tidak ada edisi berbayar.", "Osvyn Mobile은 무료 MIT 오픈소스이며 최대 10개 계정, 유료 에디션은 없습니다.");
+        m.put("Memuat terlalu lama, jaringan atau halaman belum selesai", "로딩이 너무 오래 걸립니다. 네트워크 또는 페이지가 끝나지 않았습니다");
+        m.put("Profil tidak lagi layar putih kosong tanpa akhir: batas muat 20 detik dengan kartu muat ulang, permukaan digambar ulang sesudah halaman selesai.", "프로필이 더 이상 빈 흰 화면으로 남지 않습니다: 20초 로딩 제한과 다시 로드 카드, 페이지 완료 후 다시 그립니다.");
         m.put("Dipakai", "사용 중");
         return m;
     }
@@ -4571,6 +4589,8 @@ final class BahasaData {
         m.put("Sudah keluar, silakan log in kembali", "लॉग आउट हो गया, फिर लॉग इन करें");
         m.put("Menu profil: keluar dan log in kembali jelas di sheet profil, sesi profil itu saja dibersihkan.", "प्रोफ़ाइल मेनू: प्रोफ़ाइल शीट में लॉग आउट और फिर लॉग इन स्पष्ट है, केवल उसी सत्र को साफ़ किया जाता है।");
         m.put("Osvyn Mobile gratis dan open source MIT, sampai 10 akun, tidak ada edisi berbayar.", "Osvyn Mobile मुफ़्त और MIT ओपन सोर्स है, 10 खातों तक, कोई सशुल्क संस्करण नहीं।");
+        m.put("Memuat terlalu lama, jaringan atau halaman belum selesai", "लोड में बहुत समय लगा, नेटवर्क या पृष्ठ पूरा नहीं हुआ");
+        m.put("Profil tidak lagi layar putih kosong tanpa akhir: batas muat 20 detik dengan kartu muat ulang, permukaan digambar ulang sesudah halaman selesai.", "प्रोफ़ाइल अब अंतहीन सफ़ेद खाली नहीं रहती: 20 सेकंड लोड सीमा और पुनः लोड कार्ड, पृष्ठ पूरा होने पर सतह फिर बनती है।");
         m.put("Dipakai", "उपयोग में");
         return m;
     }
@@ -5040,6 +5060,8 @@ final class BahasaData {
         m.put("Sudah keluar, silakan log in kembali", "লগ আউট হয়েছে, আবার লগ ইন করুন");
         m.put("Menu profil: keluar dan log in kembali jelas di sheet profil, sesi profil itu saja dibersihkan.", "প্রোফাইল মেনু: প্রোফাইল শীটে লগ আউট ও আবার লগ ইন স্পষ্ট, শুধু সেই সেশন পরিষ্কার হয়।");
         m.put("Osvyn Mobile gratis dan open source MIT, sampai 10 akun, tidak ada edisi berbayar.", "Osvyn Mobile বিনামূল্যে এবং MIT ওপেন সোর্স, ১০টি অ্যাকাউন্ট পর্যন্ত, কোনো পেইড সংস্করণ নেই।");
+        m.put("Memuat terlalu lama, jaringan atau halaman belum selesai", "লোড হতে অনেক সময় লাগছে, নেটওয়ার্ক বা পৃষ্ঠা শেষ হয়নি");
+        m.put("Profil tidak lagi layar putih kosong tanpa akhir: batas muat 20 detik dengan kartu muat ulang, permukaan digambar ulang sesudah halaman selesai.", "প্রোফাইল আর অন্তহীন সাদা ফাঁকা থাকবে না: ২০ সেকেন্ড লোড সীমা ও রিলোড কার্ড, পৃষ্ঠা শেষে পৃষ্ঠ আবার আঁকা হয়।");
         m.put("Dipakai", "ব্যবহার হচ্ছে");
         return m;
     }
@@ -5505,6 +5527,8 @@ final class BahasaData {
         m.put("Sudah keluar, silakan log in kembali", "ထွက်ပြီးပါပြီ၊ ပြန်ဝင်ပါ");
         m.put("Menu profil: keluar dan log in kembali jelas di sheet profil, sesi profil itu saja dibersihkan.", "ပရိုဖိုင် menu: ပရိုဖိုင် sheet တွင် ထွက်ပြီး ပြန်ဝင်ရန် ရှင်းလင်းသည်၊ ထို session သာ ရှင်းသည်။");
         m.put("Osvyn Mobile gratis dan open source MIT, sampai 10 akun, tidak ada edisi berbayar.", "Osvyn Mobile သည် အခမဲ့ MIT open source ဖြစ်ပြီး အကောင့် ၁၀ ခုအထိ၊ အခပေးဗားရှင်း မရှိပါ။");
+        m.put("Memuat terlalu lama, jaringan atau halaman belum selesai", "တင်ရန် ကြာလွန်းသည်၊ ကွန်ရက် သို့မဟုတ် စာမျက်နှာ မပြီးသေးပါ");
+        m.put("Profil tidak lagi layar putih kosong tanpa akhir: batas muat 20 detik dengan kartu muat ulang, permukaan digambar ulang sesudah halaman selesai.", "ပရိုဖိုင် အဖြူဗလာ အဆုံးမရှိ မနေတော့ပါ: ၂၀ စက္ကန့် တင်ကန့်သတ်နှင့် ပြန်တင်ကတ်၊ စာမျက်နှာပြီးနောက် ပြန်ဆွဲသည်။");
         m.put("Dipakai", "အသုံးပြုနေသည်");
         return m;
     }
@@ -5974,6 +5998,8 @@ final class BahasaData {
         m.put("Sudah keluar, silakan log in kembali", "បានចេញហើយ សូមចូលវិញ");
         m.put("Menu profil: keluar dan log in kembali jelas di sheet profil, sesi profil itu saja dibersihkan.", "ម៉ឺនុយប្រវត្តិរូប៖ ចេញហើយចូលវិញច្បាស់នៅក្នុងសន្លឹកប្រវត្តិរូប សម្អាតតែសម័យនោះ។");
         m.put("Osvyn Mobile gratis dan open source MIT, sampai 10 akun, tidak ada edisi berbayar.", "Osvyn Mobile ឥតគិតថ្លៃ និង MIT open source រហូតដល់ 10 គណនី គ្មានកំណែបង់ប្រាក់។");
+        m.put("Memuat terlalu lama, jaringan atau halaman belum selesai", "ផ្ទុកយូរពេក បណ្តាញ ឬទំព័រមិនទាន់ចប់");
+        m.put("Profil tidak lagi layar putih kosong tanpa akhir: batas muat 20 detik dengan kartu muat ulang, permukaan digambar ulang sesudah halaman selesai.", "ប្រវត្តិរូបមិននៅសទទេគ្មានទីបញ្ចប់ទៀតទេ៖ កំណត់ផ្ទុក 20 វិនាទីជាមួយកាតផ្ទុកឡើងវិញ ផ្ទៃត្រូវបានគូរឡើងវិញបន្ទាប់ពីទំព័រចប់។");
         m.put("Dipakai", "កំពុងប្រើ");
         return m;
     }

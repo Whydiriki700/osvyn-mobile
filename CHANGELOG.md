@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.9.16, 2026-12-20
+Profile blank white fix: 20 second load limit with reload card, WebView repaint after page finishes.
+
 ## 1.9.15, 2026-12-20
 Free and open source MIT, up to 10 accounts, no paid edition. Java Android.
 

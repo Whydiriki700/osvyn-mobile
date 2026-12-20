@@ -465,6 +465,7 @@ public abstract class BaseProfileActivity extends Activity {
             public void onPageStarted(WebView view, String url, Bitmap favicon) {
                 showProgress(0);
                 hidePageError();
+                jadwalTimeoutMuat(view, url);
                 // A fresh page load ends any previous call context.
                 clearCallAudio();
             }
@@ -495,7 +496,14 @@ public abstract class BaseProfileActivity extends Activity {
 
             @Override
             public void onPageFinished(WebView view, String url) {
+                batalTimeoutMuat();
                 hideProgress();
+                // Repaint jujur sesudah halaman selesai: composer sempat
+                // muncul lalu hilang di video user 2026-12-20, permukaan
+                // WebView dipaksa gambar ulang.
+                view.invalidate();
+                view.requestLayout();
+                view.postDelayed(() -> { view.invalidate(); }, 350);
                 CookieManager.getInstance().flush();
                 // The download bridge runs on every page (1.7.1): PDF
                 // and blob downloads live on ordinary websites too,
@@ -1197,6 +1205,25 @@ public abstract class BaseProfileActivity extends Activity {
         i.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
         startActivity(i);
         overridePendingTransition(android.R.anim.fade_in, android.R.anim.fade_out);
+    }
+
+    private final android.os.Handler handlerMuat = new android.os.Handler(android.os.Looper.getMainLooper());
+    private Runnable tugasTimeoutMuat;
+
+    private void jadwalTimeoutMuat(WebView view, String url) {
+        batalTimeoutMuat();
+        tugasTimeoutMuat = () -> {
+            // Loading tidak selesai 20 detik: kartu error jujur dengan
+            // tombol muat ulang, bukan layar putih kosong tanpa akhir.
+            showPageError(url == null ? ProfileStore.MUSE_URL : url,
+                    "Memuat terlalu lama, jaringan atau halaman belum selesai");
+        };
+        handlerMuat.postDelayed(tugasTimeoutMuat, 20000);
+    }
+
+    private void batalTimeoutMuat() {
+        if (tugasTimeoutMuat != null) handlerMuat.removeCallbacks(tugasTimeoutMuat);
+        tugasTimeoutMuat = null;
     }
 
     private void showProgress(int p) {

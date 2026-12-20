@@ -8,7 +8,7 @@
 
 Osvyn Mobile is the Android app for Muse users with many accounts: up to 10 Muse accounts in one app, every account in its own isolated profile with its own login session.
 
-**Version 1.9.15 · Android only · MIT License · FREE**
+**Version 1.9.16 · Android only · MIT License · FREE**
 
 ## How to get the APK
 
