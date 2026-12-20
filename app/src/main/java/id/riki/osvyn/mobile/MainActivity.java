@@ -51,6 +51,7 @@ public class MainActivity extends Activity {
     // (Ui.palet: HITAM, PUTIH, KRIM) by applyTheme() before any view
     // is built; this class holds no theme colour literal of its own.
     private Ui.Palet palet;
+    private int temaTerpasang = -1;
     private int INK;
     private int INK2;
     private int INK3;
@@ -230,12 +231,55 @@ public class MainActivity extends Activity {
         boolean pasang = JembatanKlien.terpasang(this);
         boolean jalan = LayananJembatan.sedangJalan(this);
         jbStatus.setText(pasang
-                ? "Status: terpasang ke Hub" + (jalan ? ", layanan jembatan JALAN (terlihat di bilah notifikasi)." : ", layanan berhenti.")
+                ? "Status: " + JembatanKlien.statusSatu(this)
+                        + (jalan ? ", layanan jembatan JALAN (terlihat di bilah notifikasi)." : ", layanan berhenti.")
                 : "Status: belum terpasang. Buat kode pasangan di Hub (Another Technologies > Perangkat Pasangan), lalu masukkan di sini.");
     }
 
+    private void segarkanDirektori() {
+        recreate();
+    }
+
+    // Berbayar fitur 3: status pool dan kesehatan Bridge beranda.
+    private void bangunKartuStatusPool(LinearLayout root) {
+        if (!JembatanKlien.suiteJembatan()) return;
+        LinearLayout kartu = new LinearLayout(this);
+        kartu.setOrientation(LinearLayout.VERTICAL);
+        kartu.setBackground(round(PANEL, 16, GARIS));
+        kartu.setPadding(dp(16), dp(14), dp(16), dp(14));
+        LinearLayout.LayoutParams klp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        klp.topMargin = dp(12);
+        kartu.setLayoutParams(klp);
+        kartu.addView(tv("Status pool dan Bridge", 15, INK, Fonts.bold(this)));
+        TextView isi = tv("Memuat dari Hub...", 12, INK3, null);
+        kartu.addView(isi);
+        root.addView(kartu);
+        new Thread(() -> {
+            org.json.JSONObject r = JembatanKlien.get(this, "/v1/profiles");
+            org.json.JSONObject g = JembatanKlien.get(this, "/v1/gen/status");
+            runOnUiThread(() -> {
+                if (r == null && g == null) {
+                    isi.setText("Hub tidak terjangkau. Periksa Hub di PC dan Tailscale.");
+                    Notify.postJenis(this, Notify.CH_POOL, 9101,
+                            "Pool bermasalah", "Hub tidak terjangkau dari HP.");
+                    return;
+                }
+                Notify.hapusJenis(this, 9101);
+                StringBuilder sb = new StringBuilder();
+                if (r != null) {
+                    org.json.JSONArray a = r.optJSONArray("profil");
+                    if (a == null) a = r.optJSONArray("profiles");
+                    sb.append("Profil Hub: ").append(a == null ? "?" : a.length());
+                }
+                if (g != null) sb.append("  Pool: ").append(g.optString("status", "hidup"));
+                isi.setText(sb.toString());
+            });
+        }, "status-pool").start();
+    }
+
     private void bangunSeksiJembatan(LinearLayout root) {
-        if (!JembatanKlien.edisiMaster()) return;
+        if (!JembatanKlien.suiteJembatan()) return;
         LinearLayout kartu = new LinearLayout(this);
         kartu.setOrientation(LinearLayout.VERTICAL);
         kartu.setBackground(round(PANEL, 16, GARIS));
@@ -246,7 +290,7 @@ public class MainActivity extends Activity {
         kartu.setLayoutParams(klp);
         root.addView(kartu);
 
-        kartu.addView(tv("Jembatan HP (Master)", 15, INK, Fonts.bold(this)));
+        kartu.addView(tv("Jembatan HP", 15, INK, Fonts.bold(this)));
         jbStatus = tv("", 12, INK3, null);
         LinearLayout.LayoutParams slp2 = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
@@ -286,19 +330,19 @@ public class MainActivity extends Activity {
                 runOnUiThread(() -> {
                     if (hasil == JembatanKlien.PASANG_OK) {
                         LayananJembatan.mulai(this);
-                        android.widget.Toast.makeText(this, "Terpasang. Layanan jembatan dimulai.", android.widget.Toast.LENGTH_LONG).show();
+                        Bahasa.toast(this, "Terpasang. Layanan jembatan dimulai.", android.widget.Toast.LENGTH_LONG).show();
                     } else if (hasil == JembatanKlien.PASANG_TOKEN_KOSONG) {
-                        android.widget.Toast.makeText(this, "Token Bridge masih kosong. Salin token dari kartu Perangkat Pasangan di Hub, tempel di kolom Token Bridge.", android.widget.Toast.LENGTH_LONG).show();
+                        Bahasa.toast(this, "Token Bridge masih kosong. Salin token dari kartu Perangkat Pasangan di Hub, tempel di kolom Token Bridge.", android.widget.Toast.LENGTH_LONG).show();
                     } else if (hasil == JembatanKlien.PASANG_TOKEN_SALAH) {
-                        android.widget.Toast.makeText(this, "Token Bridge salah. Periksa lagi token yang disalin dari kartu Perangkat Pasangan di Hub.", android.widget.Toast.LENGTH_LONG).show();
+                        Bahasa.toast(this, "Token Bridge salah. Periksa lagi token yang disalin dari kartu Perangkat Pasangan di Hub.", android.widget.Toast.LENGTH_LONG).show();
                     } else if (hasil == JembatanKlien.PASANG_KODE_SALAH) {
-                        android.widget.Toast.makeText(this, "Kode pasangan salah. Periksa lagi 6 digit yang tampil di Hub.", android.widget.Toast.LENGTH_LONG).show();
+                        Bahasa.toast(this, "Kode pasangan salah. Periksa lagi 6 digit yang tampil di Hub.", android.widget.Toast.LENGTH_LONG).show();
                     } else if (hasil == JembatanKlien.PASANG_KODE_KEDALUWARSA) {
-                        android.widget.Toast.makeText(this, "Kode pasangan sudah kedaluwarsa. Buat kode baru di Hub (membuat kode baru membatalkan yang lama), lalu segera masukkan.", android.widget.Toast.LENGTH_LONG).show();
+                        Bahasa.toast(this, "Kode pasangan sudah kedaluwarsa. Buat kode baru di Hub (membuat kode baru membatalkan yang lama), lalu segera masukkan.", android.widget.Toast.LENGTH_LONG).show();
                     } else if (hasil == JembatanKlien.PASANG_TAK_TERJANGKAU) {
-                        android.widget.Toast.makeText(this, "Bridge tidak terjangkau. Pastikan Osvyn Hub berjalan di PC dan Tailscale aktif di HP dan PC.", android.widget.Toast.LENGTH_LONG).show();
+                        Bahasa.toast(this, "Bridge tidak terjangkau. Pastikan Osvyn Hub berjalan di PC dan Tailscale aktif di HP dan PC.", android.widget.Toast.LENGTH_LONG).show();
                     } else {
-                        android.widget.Toast.makeText(this, "Pemasangan gagal. Coba lagi; bila berulang, periksa Hub di PC.", android.widget.Toast.LENGTH_LONG).show();
+                        Bahasa.toast(this, "Pemasangan gagal. Coba lagi; bila berulang, periksa Hub di PC.", android.widget.Toast.LENGTH_LONG).show();
                     }
                     jbSegarStatus();
                 });
@@ -331,7 +375,10 @@ public class MainActivity extends Activity {
             } catch (Exception ignored) {
             }
         });
-        baris2.addView(bNotif);
+        // SMS + pendengar notifikasi hanya edisi Master (preseden
+        // 1.8.10: izin RECEIVE_SMS membuat HP menolak pasang edisi
+        // user). Di edisi lain tombolnya tidak tampil sama sekali.
+        if (ProfileStore.MAX_PROFILES <= 0) baris2.addView(bNotif);
         Button bSms = jbTombol("Izin SMS");
         LinearLayout.LayoutParams bslp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
@@ -345,13 +392,13 @@ public class MainActivity extends Activity {
                 }
             }
         });
-        baris2.addView(bSms);
+        if (ProfileStore.MAX_PROFILES <= 0) baris2.addView(bSms);
         jbSegarStatus();
     }
 
     private TextView tv(String text, float sp, int color, Typeface tf) {
         TextView t = new TextView(this);
-        t.setText(text);
+        t.setText(Bahasa.t(this, text));
         t.setTextSize(sp);
         t.setTextColor(color);
         if (tf != null) t.setTypeface(tf);
@@ -363,6 +410,7 @@ public class MainActivity extends Activity {
         super.onCreate(savedInstanceState);
         Ui.terapkanGaya(this);
         applyTheme();
+        temaTerpasang = palet.tema;
         Notify.ensureChannels(this);
         WatchService.start(this);
         if (Build.VERSION.SDK_INT >= 33
@@ -565,11 +613,7 @@ public class MainActivity extends Activity {
         updateBanner.setLayoutParams(ublp);
         updateBanner.setOnClickListener(v -> {
             Ui.haptic(v);
-            try {
-                startActivity(new Intent(Intent.ACTION_VIEW,
-                        android.net.Uri.parse("https://t.me/osvynofficialbot")));
-            } catch (Exception ignored) {
-            }
+            Pembaruan.buka(this);
         });
         root.addView(updateBanner);
 
@@ -666,6 +710,7 @@ public class MainActivity extends Activity {
         }
 
         bangunSeksiJembatan(root);
+        bangunKartuStatusPool(root);
 
         // The footer reads the version actually installed (PackageInfo),
         // never a hardcoded string: a typed label went stale at 1.7.2 and
@@ -714,12 +759,30 @@ public class MainActivity extends Activity {
     @Override
     protected void onResume() {
         super.onResume();
+        Bahasa.pohon(this, getWindow().getDecorView());
+        Pembaruan.periksaBerkala(this);
         // App lock gate (1.7.0): the Splash gate alone was bypassable
         // by re-entering from recents, so the Hub asks for the PIN
         // itself after a long backgrounding. While the gate is up the
         // foreground fact is deliberately not stamped (see LockGate).
         if (!LockGate.enforceIfNeeded(this)) {
             HubState.noteLockForeground(this);
+        }
+        // Theme re-read (perbaikan dari gejala Master 2026-12-09:
+        // panel profil tidak ikut berganti tema). Akarnya:
+        // applyTheme() hanya dipanggil di onCreate, jadi field
+        // warna membeku di tema lama dan refresh() menggambar
+        // ulang panel dari field beku itu; Pengaturan hanya
+        // me-recreate dirinya sendiri, dan hubSignature() tidak
+        // memuat tema. BaseProfileActivity sudah punya penjaga
+        // onResume sejak paket tema 1.8.2, kelas ini terlewat.
+        // Kelas ini tidak memegang WebView, jadi recreate()
+        // murah dan total (pola yang sama dengan Pengaturan).
+        int temaKini = Ui.tema(this);
+        if (temaTerpasang != -1 && temaKini != temaTerpasang) {
+            temaTerpasang = temaKini;
+            recreate();
+            return;
         }
         finishPendingWipes();
         refresh();
@@ -789,13 +852,19 @@ public class MainActivity extends Activity {
 
     private void refresh() {
         profiles = ProfileStore.load(this);
-        int opened = 0;
-        for (ProfileStore.Profile p : profiles) if (p.opened > 0) opened++;
+        // Satu definisi dengan sheet direktori (perbaikan
+        // 2026-12-11): bangun = tidak tidur manual. Label
+        // lama OPENED menghitung pernah dibuka, terbaca
+        // bertabrakan dengan bangun 1 tidur 11 dari 12.
+        int jumlahBangun = 0;
+        for (ProfileStore.Profile p : profiles) {
+            if (!HubState.isSleeping(this, p.slot)) jumlahBangun++;
+        }
         int unreadTotal = HubState.totalUnread(this);
         statsRow.removeAllViews();
         addStat(statsRow, String.valueOf(profiles.size()), "PROFILES", false, false);
-        addStat(statsRow, String.valueOf(opened), "OPENED", true, false);
-        addStat(statsRow, String.valueOf(profiles.size() - opened), "NOT SIGNED", true, false);
+        addStat(statsRow, String.valueOf(jumlahBangun), "AWAKE", true, false);
+        addStat(statsRow, String.valueOf(profiles.size() - jumlahBangun), "ASLEEP", true, false);
         addStat(statsRow, String.valueOf(unreadTotal), "UNREAD", true, unreadTotal > 0);
         refreshSettings();
 
@@ -996,7 +1065,7 @@ public class MainActivity extends Activity {
         }
         ProfileStore.save(this, all);
         p.pinned = now;
-        Toast.makeText(this, now ? p.name + " pinned to the main deck"
+        Bahasa.toast(this, now ? p.name + " pinned to the main deck"
                 : p.name + " unpinned", Toast.LENGTH_SHORT).show();
         refresh();
     }
@@ -1201,7 +1270,7 @@ public class MainActivity extends Activity {
                 }
                 hubHandler.postDelayed(() -> {
                     HubState.requestSleep(this, p.slot);
-                    Toast.makeText(this, p.name + " tidur", Toast.LENGTH_SHORT).show();
+                    Bahasa.toast(this, p.name + " tidur", Toast.LENGTH_SHORT).show();
                     refresh();
                 }, Ui.motionOk(this) ? 250 : 0);
             });
@@ -1268,7 +1337,7 @@ public class MainActivity extends Activity {
                 pick.setType("image/*");
                 startActivityForResult(pick, REQ_PHOTO);
             } catch (Exception e) {
-                Toast.makeText(this, "Pemilih foto tidak tersedia", Toast.LENGTH_SHORT).show();
+                Bahasa.toast(this, "Pemilih foto tidak tersedia", Toast.LENGTH_SHORT).show();
             }
         });
         card.addView(foto);
@@ -1328,12 +1397,28 @@ public class MainActivity extends Activity {
                 if (tidur) openProfile(p);
                 else {
                     HubState.requestSleep(this, p.slot);
-                    Toast.makeText(this, p.name + " tidur", Toast.LENGTH_SHORT).show();
+                    Bahasa.toast(this, p.name + " tidur", Toast.LENGTH_SHORT).show();
                     refresh();
                 }
             });
             card.addView(sw);
         }
+        TextView keluar = sheetAksi("Keluar dan log in kembali", INK);
+        keluar.setOnClickListener(v -> {
+            dlg.dismiss();
+            panelDialog("Keluar dan log in kembali",
+                    "Sesi profil ini dibersihkan lalu halaman log in dibuka. Profil lain tidak disentuh.",
+                    null, "Keluar", false, () -> {
+                        HubState.clearSleep(this, p.slot);
+                        Intent i = new Intent(this, ProfileStore.activityClassForSlot(p.slot));
+                        i.putExtra(BaseProfileActivity.EXTRA_PROFILE_ID, p.id);
+                        i.putExtra(BaseProfileActivity.EXTRA_PROFILE_NAME, p.name);
+                        i.putExtra(BaseProfileActivity.EXTRA_SLOT, p.slot);
+                        i.putExtra(BaseProfileActivity.EXTRA_KELUAR_LOGIN, true);
+                        startActivity(i);
+                    }).show();
+        });
+        card.addView(keluar);
         TextView del = sheetAksi("Hapus profil", RED);
         del.setOnClickListener(v -> { dlg.dismiss(); confirmDelete(p); });
         card.addView(del);
@@ -1507,7 +1592,7 @@ public class MainActivity extends Activity {
             sleep.setOnClickListener(v -> {
                 Ui.haptic(v);
                 HubState.requestSleep(this, p.slot);
-                Toast.makeText(this, p.name + " is going to sleep", Toast.LENGTH_SHORT).show();
+                Bahasa.toast(this, p.name + " is going to sleep", Toast.LENGTH_SHORT).show();
                 refresh();
             });
             actions.addView(sleep);
@@ -1667,7 +1752,7 @@ public class MainActivity extends Activity {
 
     private void showAddDialog() {
         if (!ProfileStore.canAdd(profiles)) {
-            Toast.makeText(this, "Profile limit reached (" + ProfileStore.MAX_PROFILES + ")", Toast.LENGTH_LONG).show();
+            Bahasa.toast(this, "Profile limit reached (" + ProfileStore.MAX_PROFILES + ")", Toast.LENGTH_LONG).show();
             return;
         }
         EditText input = new EditText(this);
@@ -1677,7 +1762,7 @@ public class MainActivity extends Activity {
             if (name.isEmpty()) name = "Profile " + (profiles.size() + 1);
             int slot = ProfileStore.freeSlot(profiles);
             if (slot < 0) {
-                Toast.makeText(this, "No free profile slot", Toast.LENGTH_LONG).show();
+                Bahasa.toast(this, "No free profile slot", Toast.LENGTH_LONG).show();
                 return;
             }
             ProfileStore.Profile p = new ProfileStore.Profile(
@@ -1914,8 +1999,8 @@ public class MainActivity extends Activity {
                     && HubState.compareVersions(latest, installedVersion()) > 0;
             updateBanner.setVisibility(newer ? View.VISIBLE : View.GONE);
             if (newer) {
-                updateBanner.setText("Update available: Osvyn Mobile " + latest
-                        + " - tap to get it in the bot");
+                updateBanner.setText(Bahasa.t(this, "Pembaruan tersedia: Osvyn Mobile ")
+                        + latest + Bahasa.t(this, " - ketuk untuk unduh dan pasang"));
             }
         }
     }
@@ -1951,7 +2036,7 @@ public class MainActivity extends Activity {
                     Integer start = parts.length == 2 ? parseHm(parts[0]) : null;
                     Integer end = parts.length == 2 ? parseHm(parts[1]) : null;
                     if (start == null || end == null) {
-                        Toast.makeText(this, "Time format not recognized", Toast.LENGTH_LONG).show();
+                        Bahasa.toast(this, "Time format not recognized", Toast.LENGTH_LONG).show();
                         return;
                     }
                     HubState.setQuietWindow(this, start, end);
@@ -1996,7 +2081,7 @@ public class MainActivity extends Activity {
 
     private void toggleLock() {
         if (!HubState.hasPin(this)) {
-            Toast.makeText(this, "Set a PIN first", Toast.LENGTH_LONG).show();
+            Bahasa.toast(this, "Set a PIN first", Toast.LENGTH_LONG).show();
             showPinDialog();
             return;
         }
@@ -2012,11 +2097,11 @@ public class MainActivity extends Activity {
                 input, "Save", false, () -> {
                     String pin = input.getText().toString().trim();
                     if (!pin.matches("\\d{4,6}")) {
-                        Toast.makeText(this, "PIN must be 4 to 6 digits", Toast.LENGTH_LONG).show();
+                        Bahasa.toast(this, "PIN must be 4 to 6 digits", Toast.LENGTH_LONG).show();
                         return;
                     }
                     HubState.setPin(this, pin);
-                    Toast.makeText(this, "PIN saved, lock on", Toast.LENGTH_SHORT).show();
+                    Bahasa.toast(this, "PIN saved, lock on", Toast.LENGTH_SHORT).show();
                     refresh();
                 }).show();
     }
@@ -2032,7 +2117,7 @@ public class MainActivity extends Activity {
                 input, "Save", false, () -> {
                     String name = input.getText().toString().trim();
                     if (name.isEmpty()) {
-                        Toast.makeText(this, "Name cannot be empty", Toast.LENGTH_LONG).show();
+                        Bahasa.toast(this, "Name cannot be empty", Toast.LENGTH_LONG).show();
                         return;
                     }
                     if (name.length() > 30) name = name.substring(0, 30);
@@ -2046,7 +2131,7 @@ public class MainActivity extends Activity {
                         }
                     }
                     ProfileStore.save(this, all);
-                    Toast.makeText(this, "Renamed to " + name, Toast.LENGTH_SHORT).show();
+                    Bahasa.toast(this, "Renamed to " + name, Toast.LENGTH_SHORT).show();
                     refresh();
                 }).show();
     }
@@ -2078,7 +2163,7 @@ public class MainActivity extends Activity {
             row.setOnClickListener(v -> {
                 HubState.setDlFolder(this, value);
                 dlg.dismiss();
-                Toast.makeText(this, "Downloads now land in " + HubState.dlFolderLabel(this),
+                Bahasa.toast(this, "Downloads now land in " + HubState.dlFolderLabel(this),
                         Toast.LENGTH_SHORT).show();
                 refresh();
             });
@@ -2222,7 +2307,7 @@ public class MainActivity extends Activity {
                 if (f != null && f.exists()) uri = Uri.fromFile(f);
             }
             if (uri == null) {
-                Toast.makeText(this, "File not found in Downloads", Toast.LENGTH_LONG).show();
+                Bahasa.toast(this, "File not found in Downloads", Toast.LENGTH_LONG).show();
                 return;
             }
             String ext = "";
@@ -2234,7 +2319,7 @@ public class MainActivity extends Activity {
             i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
             startActivity(i);
         } catch (Exception e) {
-            Toast.makeText(this, "Could not open the file", Toast.LENGTH_LONG).show();
+            Bahasa.toast(this, "Could not open the file", Toast.LENGTH_LONG).show();
         }
     }
 
@@ -2248,7 +2333,7 @@ public class MainActivity extends Activity {
             i.putExtra(Intent.EXTRA_TITLE, "osvyn-profiles.json");
             startActivityForResult(i, REQ_EXPORT);
         } catch (Exception e) {
-            Toast.makeText(this, "Export is not available on this phone", Toast.LENGTH_LONG).show();
+            Bahasa.toast(this, "Export is not available on this phone", Toast.LENGTH_LONG).show();
         }
     }
 
@@ -2259,7 +2344,7 @@ public class MainActivity extends Activity {
             i.setType("application/json");
             startActivityForResult(i, REQ_IMPORT);
         } catch (Exception e) {
-            Toast.makeText(this, "Import is not available on this phone", Toast.LENGTH_LONG).show();
+            Bahasa.toast(this, "Import is not available on this phone", Toast.LENGTH_LONG).show();
         }
     }
 
@@ -2296,10 +2381,10 @@ public class MainActivity extends Activity {
                 for (ProfileStore.Profile p : profiles) {
                     if (p.id.equals(fotoUntukId)) simpanProfil(p, x -> x.photo = nm);
                 }
-                Toast.makeText(this, "Foto profil diganti", Toast.LENGTH_SHORT).show();
+                Bahasa.toast(this, "Foto profil diganti", Toast.LENGTH_SHORT).show();
                 refresh();
             } catch (Exception e) {
-                Toast.makeText(this, "Foto gagal dipasang", Toast.LENGTH_SHORT).show();
+                Bahasa.toast(this, "Foto gagal dipasang", Toast.LENGTH_SHORT).show();
             }
             return;
         }
@@ -2315,9 +2400,9 @@ public class MainActivity extends Activity {
                 try (java.io.OutputStream out = getContentResolver().openOutputStream(uri)) {
                     out.write(arr.toString(2).getBytes(StandardCharsets.UTF_8));
                 }
-                Toast.makeText(this, "Exported " + profiles.size() + " profiles", Toast.LENGTH_LONG).show();
+                Bahasa.toast(this, "Exported " + profiles.size() + " profiles", Toast.LENGTH_LONG).show();
             } catch (Exception e) {
-                Toast.makeText(this, "Export failed", Toast.LENGTH_LONG).show();
+                Bahasa.toast(this, "Export failed", Toast.LENGTH_LONG).show();
             }
         } else if (requestCode == REQ_IMPORT) {
             try {
@@ -2350,11 +2435,11 @@ public class MainActivity extends Activity {
                 }
                 if (added > 0) ProfileStore.save(this, all);
                 refresh();
-                Toast.makeText(this, added > 0
+                Bahasa.toast(this, added > 0
                         ? "Imported " + added + " profiles. Sign in inside each one."
                         : "Nothing new to import", Toast.LENGTH_LONG).show();
             } catch (Exception e) {
-                Toast.makeText(this, "Import failed: not a profiles file", Toast.LENGTH_LONG).show();
+                Bahasa.toast(this, "Import failed: not a profiles file", Toast.LENGTH_LONG).show();
             }
         }
     }
@@ -2373,6 +2458,7 @@ public class MainActivity extends Activity {
                 java.net.HttpURLConnection c = (java.net.HttpURLConnection) u.openConnection();
                 c.setConnectTimeout(8000);
                 c.setReadTimeout(8000);
+                Notify.hapusJenis(this, 9101);
                 StringBuilder sb = new StringBuilder();
                 try (java.io.BufferedReader r = new java.io.BufferedReader(
                         new java.io.InputStreamReader(c.getInputStream(), StandardCharsets.UTF_8))) {
@@ -2413,7 +2499,7 @@ public class MainActivity extends Activity {
                     i.putExtra(BaseProfileActivity.EXTRA_SLOT, p.slot);
                     i.putExtra(BaseProfileActivity.EXTRA_WIPE, true);
                     startActivity(i);
-                    Toast.makeText(this, "Wiping profile data...", Toast.LENGTH_SHORT).show();
+                    Bahasa.toast(this, "Wiping profile data...", Toast.LENGTH_SHORT).show();
                 }).show();
     }
 }

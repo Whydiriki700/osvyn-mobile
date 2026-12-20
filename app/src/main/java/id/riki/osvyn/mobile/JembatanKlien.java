@@ -20,15 +20,25 @@ import java.nio.charset.StandardCharsets;
  * lewat Tailscale dengan dua lapis token: token Bridge
  * (Bearer) + token perangkat sekali pasang dari kode pasangan
  * Hub. Semua fungsi di kelas ini tidak melakukan apa pun pada
- * edisi User: gerbangnya ProfileStore.MAX_PROFILES <= 0, pola
- * yang sama dengan penanda edisi Master yang sudah ada.
+ * edisi yang rangkaian Bridge-nya menyala: gerbangnya
+ * suiteJembatan() di bawah, pola penanda edisi yang sama
+ * dengan yang sudah ada.
  */
 public class JembatanKlien {
 
-    public static final String ALAMAT_BAWAAN = "http://100.124.140.51:8791";
+    public static final String ALAMAT_BAWAAN = "";
 
     public static boolean edisiMaster() {
         return ProfileStore.MAX_PROFILES <= 0;
+    }
+
+    /** Whether this build carries the phone-to-Hub Bridge suite.
+     *  The BERBAYAR and MASTER editions do; GRATIS does not
+     *  (Master's paid package decisions, 9 Dec 2026). The Master
+     *  sentinel implies the suite so a Master build that forgets
+     *  the BRIDGE_SUITE flip still fails safe toward working. */
+    public static boolean suiteJembatan() {
+        return ProfileStore.BRIDGE_SUITE || edisiMaster();
     }
 
     public static SharedPreferences pref(Context ctx) {
@@ -47,8 +57,50 @@ public class JembatanKlien {
         return pref(ctx).getString("token_alat", "");
     }
 
+    /** Id registri perangkat ini (paired device tahap 3+4);
+     *  kosong pada pasangan lama sebelum kunci registri ada. */
+    public static String idAlat(Context ctx) {
+        String v = pref(ctx).getString("id_alat", "");
+        return v == null ? "" : v;
+    }
+
+    /** Kunci perangkat sendiri untuk saluran /v1/hp/ws;
+     *  diterima satu kali saat pasangan, disimpan di sini. */
+    public static String kunciAlat(Context ctx) {
+        String v = pref(ctx).getString("kunci_alat", "");
+        return v == null ? "" : v;
+    }
+
     public static boolean terpasang(Context ctx) {
         return !tokenAlat(ctx).isEmpty();
+    }
+
+    // Status Bridge satu sumber (perbaikan 2026-12-11):
+    // permukaan dulu bertentangan, Lainnya bilang Tersambung
+    // dari token saja sementara Chat bilang tidak terjangkau
+    // dari fetch. Kini setiap hasil HTTP nyata dicatat di
+    // sini dan semua permukaan membaca kata yang sama.
+    // Yang dicatat hanya kata status dan waktunya, tidak
+    // pernah token.
+    public static final String STATUS_TERHUBUNG = "Terhubung ke Bridge di PC";
+    public static final String STATUS_TAK_TERJANGKAU =
+            "Bridge tidak terjangkau. Periksa Tailscale dan Hub di PC";
+    public static final String STATUS_TOKEN_DITOLAK = "Token Bridge ditolak Hub";
+
+    public static void catatStatus(Context ctx, int kodeHttp) {
+        String kata = kodeHttp >= 200 && kodeHttp < 300 ? STATUS_TERHUBUNG
+                : kodeHttp == 401 ? STATUS_TOKEN_DITOLAK
+                : kodeHttp == 0 ? STATUS_TAK_TERJANGKAU : null;
+        if (kata == null) return;
+        pref(ctx).edit().putString("status_terakhir", kata)
+                .putLong("status_waktu", System.currentTimeMillis()).apply();
+    }
+
+    public static String statusSatu(Context ctx) {
+        if (!terpasang(ctx)) return "Belum terpasang";
+        String kata = pref(ctx).getString("status_terakhir", "");
+        return kata == null || kata.isEmpty()
+                ? "Terpasang, belum teruji" : kata;
     }
 
     public static String versiApp(Context ctx) {
@@ -91,6 +143,7 @@ public class JembatanKlien {
             os.close();
             int kode = conn.getResponseCode();
             statusOut[0] = kode;
+            catatStatus(ctx, kode);
             InputStream is = kode >= 200 && kode < 300 ? conn.getInputStream() : conn.getErrorStream();
             if (is == null) return null;
             BufferedReader br = new BufferedReader(new InputStreamReader(is, StandardCharsets.UTF_8));
@@ -100,6 +153,7 @@ public class JembatanKlien {
             br.close();
             return new JSONObject(sb.toString());
         } catch (Exception e) {
+            catatStatus(ctx, 0);
             return null;
         } finally {
             if (conn != null) conn.disconnect();
@@ -162,6 +216,7 @@ public class JembatanKlien {
             String tb = pref(ctx).getString("token_bridge", "");
             if (!tb.isEmpty()) conn.setRequestProperty("Authorization", "Bearer " + tb);
             int kode = conn.getResponseCode();
+            catatStatus(ctx, kode);
             if (kode < 200 || kode >= 300) {
                 // Payload galat bukan hasil: buang isinya supaya
                 // koneksi bersih, lalu laporkan kegagalan.
@@ -178,6 +233,7 @@ public class JembatanKlien {
             br.close();
             return new JSONObject(sb.toString());
         } catch (Exception e) {
+            catatStatus(ctx, 0);
             return null;
         } finally {
             if (conn != null) conn.disconnect();
@@ -207,7 +263,15 @@ public class JembatanKlien {
             int[] status = new int[1];
             JSONObject r = postRinci(ctx, "/v1/hp/pasang", b, status);
             if (r != null && r.optBoolean("ok") && r.has("device_token")) {
-                pref(ctx).edit().putString("token_alat", r.getString("device_token")).apply();
+                // Kunci registri perangkat (tahap 4) disimpan
+                // bersama token lama; Hub lama yang belum
+                // menerbitkannya mengosongkan keduanya supaya
+                // saluran memakai token warisan.
+                pref(ctx).edit()
+                        .putString("token_alat", r.getString("device_token"))
+                        .putString("id_alat", r.optString("device_id", ""))
+                        .putString("kunci_alat", r.optString("device_key", ""))
+                        .apply();
                 return PASANG_OK;
             }
             if (status[0] == 0) return PASANG_TAK_TERJANGKAU;
@@ -249,6 +313,9 @@ public class JembatanKlien {
             b.put("id", id);
             b.put("status", sukses ? "selesai" : "gagal");
             b.put("result", teks == null ? "" : teks);
+            // Saluran persisten dulu (tahap 4) dengan akui Hub;
+            // tanpa akui jatuh ke HTTP lama (hasil idempoten).
+            if (SaluranHp.kirimTungguAkui("hasil", id, b, 3000)) return;
             post(ctx, "/v1/hp/hasil", b);
         } catch (Exception ignored) {
         }
@@ -258,6 +325,9 @@ public class JembatanKlien {
         try {
             JSONObject b = new JSONObject();
             b.put("items", items);
+            // Lewat saluran bila hidup; terkirim berarti tidak
+            // diulang lewat HTTP (menghindari notifikasi ganda).
+            if (SaluranHp.kirim("notifikasi", SaluranHp.idBingkaiBaru(), b)) return;
             post(ctx, "/v1/hp/notifikasi", b);
         } catch (Exception ignored) {
         }
@@ -269,18 +339,29 @@ public class JembatanKlien {
             b.put("from", dari);
             b.put("text", teks);
             b.put("time", waktu);
+            if (SaluranHp.kirim("sms", SaluranHp.idBingkaiBaru(), b)) return;
             post(ctx, "/v1/hp/sms", b);
         } catch (Exception ignored) {
         }
     }
 
-    public static void kirimBerkas(Context ctx, String nama, String dataB64) {
+    // Mengembalikan nama berkas TERSIMPAN di Hub (balasan rute
+    // unggah), atau null bila unggah gagal. Nama tersimpan adalah
+    // rujukan yang ditempel ke pesan (field "lampiran"), supaya
+    // berkas dan pesan tidak lagi berjalan terpisah
+    // (AKAR-ISI-LAMPIRAN). Pemanggil lama yang mengabaikan nilai
+    // kembali tidak berubah perilaku.
+    public static String kirimBerkas(Context ctx, String nama, String dataB64) {
         try {
             JSONObject b = new JSONObject();
             b.put("name", nama);
             b.put("data", dataB64);
-            post(ctx, "/v1/hp/berkas", b);
+            JSONObject r = post(ctx, "/v1/hp/berkas", b);
+            if (r == null || !r.optBoolean("ok", false)) return null;
+            String tersimpan = r.optString("nama", "");
+            return tersimpan.isEmpty() ? null : tersimpan;
         } catch (Exception ignored) {
+            return null;
         }
     }
 
@@ -288,6 +369,7 @@ public class JembatanKlien {
         try {
             JSONObject b = new JSONObject();
             b.put("id", id);
+            if (SaluranHp.kirim("persetujuan_ack", id, b)) return;
             post(ctx, "/v1/hp/persetujuan_ack", b);
         } catch (Exception ignored) {
         }

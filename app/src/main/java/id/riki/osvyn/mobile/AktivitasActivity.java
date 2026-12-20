@@ -46,6 +46,7 @@ public class AktivitasActivity extends TabDasar {
     @Override
     protected void onResume() {
         super.onResume();
+        Bahasa.pohon(this, getWindow().getDecorView());
         jalan = true;
         handler.post(putaran);
     }

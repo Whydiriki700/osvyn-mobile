@@ -1,0 +1,307 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    package="id.riki.osvyn.mobile">
+
+    <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Galeri (2026-12-03): menulis foto/video unduhan ke folder
+         publik di Android 9 ke bawah supaya masuk Galeri. Di
+         Android 10+ MediaStore tidak butuh izin ini. -->
+    <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE"
+        android:maxSdkVersion="28" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <uses-permission android:name="android.permission.CAMERA" />
+    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
+    <uses-permission android:name="android.permission.BLUETOOTH" android:maxSdkVersion="30" />
+    <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
+    <uses-permission android:name="android.permission.VIBRATE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
+    <uses-permission android:name="android.permission.USE_FINGERPRINT" />
+    <uses-permission android:name="android.permission.USE_BIOMETRIC" />
+
+    <application
+        android:allowBackup="true"
+        android:icon="@mipmap/ic_launcher"
+        android:label="Osvyn Mobile"
+        android:theme="@style/AppTheme"
+        android:networkSecurityConfig="@xml/keamanan_jaringan"
+        android:usesCleartextTraffic="false">
+
+        <activity
+            android:name=".SplashActivity"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+
+        <activity
+            android:name=".MainActivity"
+            android:exported="false" />
+
+        <activity
+            android:name=".BridgeChatActivity"
+            android:exported="false" />
+
+        <activity
+            android:name=".BridgeRoomActivity"
+            android:exported="false" />
+
+        <activity
+            android:name=".AktivitasActivity"
+            android:exported="false" />
+
+        <activity
+            android:name=".KonektorActivity"
+            android:exported="false" />
+
+        <activity
+            android:name=".LainnyaActivity"
+            android:exported="false" />
+
+        <activity
+            android:name=".PengaturanActivity"
+            android:exported="false" />
+
+        <receiver
+            android:name=".UnreadWidget"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_info" />
+        </receiver>
+
+        <service
+            android:name=".WatchService"
+            android:exported="false"
+            android:foregroundServiceType="dataSync" />
+
+        <!-- Jembatan HP (1.7.6, edisi Master). Semua komponen
+             ini menolak bekerja di luar edisi Master. -->
+        <service
+            android:name=".LayananJembatan"
+            android:exported="false"
+            android:foregroundServiceType="dataSync" />
+
+        <activity
+            android:name=".AmbilFotoActivity"
+            android:exported="false"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar" />
+
+        <activity
+            android:name=".AmbilLayarActivity"
+            android:exported="false"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar" />
+
+        <!-- Each profile runs in its own process so Android gives it a fully
+             separate WebView data directory (cookies, local storage, cache).
+             One activity class per slot, all sharing BaseProfileActivity. -->
+        <activity android:name=".Profile1Activity"  android:exported="false" android:process=":profile1"  android:configChanges="orientation|screenSize|keyboardHidden" />
+        <activity android:name=".Profile2Activity"  android:exported="false" android:process=":profile2"  android:configChanges="orientation|screenSize|keyboardHidden" />
+        <activity android:name=".Profile3Activity"  android:exported="false" android:process=":profile3"  android:configChanges="orientation|screenSize|keyboardHidden" />
+        <activity android:name=".Profile4Activity"  android:exported="false" android:process=":profile4"  android:configChanges="orientation|screenSize|keyboardHidden" />
+        <activity android:name=".Profile5Activity"  android:exported="false" android:process=":profile5"  android:configChanges="orientation|screenSize|keyboardHidden" />
+        <activity android:name=".Profile6Activity"  android:exported="false" android:process=":profile6"  android:configChanges="orientation|screenSize|keyboardHidden" />
+        <activity android:name=".Profile7Activity"  android:exported="false" android:process=":profile7"  android:configChanges="orientation|screenSize|keyboardHidden" />
+        <activity android:name=".Profile8Activity"  android:exported="false" android:process=":profile8"  android:configChanges="orientation|screenSize|keyboardHidden" />
+        <activity android:name=".Profile9Activity"  android:exported="false" android:process=":profile9"  android:configChanges="orientation|screenSize|keyboardHidden" />
+        <activity android:name=".Profile10Activity" android:exported="false" android:process=":profile10" android:configChanges="orientation|screenSize|keyboardHidden" />
+        <activity android:name=".Profile11Activity" android:exported="false" android:process=":profile11" android:configChanges="orientation|screenSize|keyboardHidden" />
+        <activity android:name=".Profile12Activity" android:exported="false" android:process=":profile12" android:configChanges="orientation|screenSize|keyboardHidden" />
+        <activity android:name=".Profile13Activity" android:exported="false" android:process=":profile13" android:configChanges="orientation|screenSize|keyboardHidden" />
+        <activity android:name=".Profile14Activity" android:exported="false" android:process=":profile14" android:configChanges="orientation|screenSize|keyboardHidden" />
+        <activity android:name=".Profile15Activity" android:exported="false" android:process=":profile15" android:configChanges="orientation|screenSize|keyboardHidden" />
+        <activity android:name=".Profile16Activity" android:exported="false" android:process=":profile16" android:configChanges="orientation|screenSize|keyboardHidden" />
+        <activity android:name=".Profile17Activity" android:exported="false" android:process=":profile17" android:configChanges="orientation|screenSize|keyboardHidden" />
+        <activity android:name=".Profile18Activity" android:exported="false" android:process=":profile18" android:configChanges="orientation|screenSize|keyboardHidden" />
+        <activity android:name=".Profile19Activity" android:exported="false" android:process=":profile19" android:configChanges="orientation|screenSize|keyboardHidden" />
+        <activity android:name=".Profile20Activity" android:exported="false" android:process=":profile20" android:configChanges="orientation|screenSize|keyboardHidden" />
+        <activity android:name=".Profile21Activity" android:exported="false" android:process=":profile21" android:configChanges="orientation|screenSize|keyboardHidden" />
+        <activity android:name=".Profile22Activity" android:exported="false" android:process=":profile22" android:configChanges="orientation|screenSize|keyboardHidden" />
+        <activity android:name=".Profile23Activity" android:exported="false" android:process=":profile23" android:configChanges="orientation|screenSize|keyboardHidden" />
+        <activity android:name=".Profile24Activity" android:exported="false" android:process=":profile24" android:configChanges="orientation|screenSize|keyboardHidden" />
+        <activity android:name=".Profile25Activity" android:exported="false" android:process=":profile25" android:configChanges="orientation|screenSize|keyboardHidden" />
+        <activity android:name=".Profile26Activity" android:exported="false" android:process=":profile26" android:configChanges="orientation|screenSize|keyboardHidden" />
+        <activity android:name=".Profile27Activity" android:exported="false" android:process=":profile27" android:configChanges="orientation|screenSize|keyboardHidden" />
+        <activity android:name=".Profile28Activity" android:exported="false" android:process=":profile28" android:configChanges="orientation|screenSize|keyboardHidden" />
+        <activity android:name=".Profile29Activity" android:exported="false" android:process=":profile29" android:configChanges="orientation|screenSize|keyboardHidden" />
+        <activity android:name=".Profile30Activity" android:exported="false" android:process=":profile30" android:configChanges="orientation|screenSize|keyboardHidden" />
+        <activity android:name=".Profile31Activity" android:exported="false" android:process=":profile31" android:configChanges="orientation|screenSize|keyboardHidden" />
+        <activity android:name=".Profile32Activity" android:exported="false" android:process=":profile32" android:configChanges="orientation|screenSize|keyboardHidden" />
+        <activity android:name=".Profile33Activity" android:exported="false" android:process=":profile33" android:configChanges="orientation|screenSize|keyboardHidden" />
+        <activity android:name=".Profile34Activity" android:exported="false" android:process=":profile34" android:configChanges="orientation|screenSize|keyboardHidden" />
+        <activity android:name=".Profile35Activity" android:exported="false" android:process=":profile35" android:configChanges="orientation|screenSize|keyboardHidden" />
+        <activity android:name=".Profile36Activity" android:exported="false" android:process=":profile36" android:configChanges="orientation|screenSize|keyboardHidden" />
+        <activity android:name=".Profile37Activity" android:exported="false" android:process=":profile37" android:configChanges="orientation|screenSize|keyboardHidden" />
+        <activity android:name=".Profile38Activity" android:exported="false" android:process=":profile38" android:configChanges="orientation|screenSize|keyboardHidden" />
+        <activity android:name=".Profile39Activity" android:exported="false" android:process=":profile39" android:configChanges="orientation|screenSize|keyboardHidden" />
+        <activity android:name=".Profile40Activity" android:exported="false" android:process=":profile40" android:configChanges="orientation|screenSize|keyboardHidden" />
+        <activity android:name=".Profile41Activity" android:exported="false" android:process=":profile41" android:configChanges="orientation|screenSize|keyboardHidden" />
+        <activity android:name=".Profile42Activity" android:exported="false" android:process=":profile42" android:configChanges="orientation|screenSize|keyboardHidden" />
+        <activity android:name=".Profile43Activity" android:exported="false" android:process=":profile43" android:configChanges="orientation|screenSize|keyboardHidden" />
+        <activity android:name=".Profile44Activity" android:exported="false" android:process=":profile44" android:configChanges="orientation|screenSize|keyboardHidden" />
+        <activity android:name=".Profile45Activity" android:exported="false" android:process=":profile45" android:configChanges="orientation|screenSize|keyboardHidden" />
+        <activity android:name=".Profile46Activity" android:exported="false" android:process=":profile46" android:configChanges="orientation|screenSize|keyboardHidden" />
+        <activity android:name=".Profile47Activity" android:exported="false" android:process=":profile47" android:configChanges="orientation|screenSize|keyboardHidden" />
+        <activity android:name=".Profile48Activity" android:exported="false" android:process=":profile48" android:configChanges="orientation|screenSize|keyboardHidden" />
+        <activity android:name=".Profile49Activity" android:exported="false" android:process=":profile49" android:configChanges="orientation|screenSize|keyboardHidden" />
+        <activity android:name=".Profile50Activity" android:exported="false" android:process=":profile50" android:configChanges="orientation|screenSize|keyboardHidden" />
+        <activity android:name=".Profile51Activity" android:exported="false" android:process=":profile51" android:configChanges="orientation|screenSize|keyboardHidden" />
+        <activity android:name=".Profile52Activity" android:exported="false" android:process=":profile52" android:configChanges="orientation|screenSize|keyboardHidden" />
+        <activity android:name=".Profile53Activity" android:exported="false" android:process=":profile53" android:configChanges="orientation|screenSize|keyboardHidden" />
+        <activity android:name=".Profile54Activity" android:exported="false" android:process=":profile54" android:configChanges="orientation|screenSize|keyboardHidden" />
+        <activity android:name=".Profile55Activity" android:exported="false" android:process=":profile55" android:configChanges="orientation|screenSize|keyboardHidden" />
+        <activity android:name=".Profile56Activity" android:exported="false" android:process=":profile56" android:configChanges="orientation|screenSize|keyboardHidden" />
+        <activity android:name=".Profile57Activity" android:exported="false" android:process=":profile57" android:configChanges="orientation|screenSize|keyboardHidden" />
+        <activity android:name=".Profile58Activity" android:exported="false" android:process=":profile58" android:configChanges="orientation|screenSize|keyboardHidden" />
+        <activity android:name=".Profile59Activity" android:exported="false" android:process=":profile59" android:configChanges="orientation|screenSize|keyboardHidden" />
+        <activity android:name=".Profile60Activity" android:exported="false" android:process=":profile60" android:configChanges="orientation|screenSize|keyboardHidden" />
+        <activity android:name=".Profile61Activity" android:exported="false" android:process=":profile61" android:configChanges="orientation|screenSize|keyboardHidden" />
+        <activity android:name=".Profile62Activity" android:exported="false" android:process=":profile62" android:configChanges="orientation|screenSize|keyboardHidden" />
+        <activity android:name=".Profile63Activity" android:exported="false" android:process=":profile63" android:configChanges="orientation|screenSize|keyboardHidden" />
+        <activity android:name=".Profile64Activity" android:exported="false" android:process=":profile64" android:configChanges="orientation|screenSize|keyboardHidden" />
+        <activity android:name=".Profile65Activity" android:exported="false" android:process=":profile65" android:configChanges="orientation|screenSize|keyboardHidden" />
+        <activity android:name=".Profile66Activity" android:exported="false" android:process=":profile66" android:configChanges="orientation|screenSize|keyboardHidden" />
+        <activity android:name=".Profile67Activity" android:exported="false" android:process=":profile67" android:configChanges="orientation|screenSize|keyboardHidden" />
+        <activity android:name=".Profile68Activity" android:exported="false" android:process=":profile68" android:configChanges="orientation|screenSize|keyboardHidden" />
+        <activity android:name=".Profile69Activity" android:exported="false" android:process=":profile69" android:configChanges="orientation|screenSize|keyboardHidden" />
+        <activity android:name=".Profile70Activity" android:exported="false" android:process=":profile70" android:configChanges="orientation|screenSize|keyboardHidden" />
+        <activity android:name=".Profile71Activity" android:exported="false" android:process=":profile71" android:configChanges="orientation|screenSize|keyboardHidden" />
+        <activity android:name=".Profile72Activity" android:exported="false" android:process=":profile72" android:configChanges="orientation|screenSize|keyboardHidden" />
+        <activity android:name=".Profile73Activity" android:exported="false" android:process=":profile73" android:configChanges="orientation|screenSize|keyboardHidden" />
+        <activity android:name=".Profile74Activity" android:exported="false" android:process=":profile74" android:configChanges="orientation|screenSize|keyboardHidden" />
+        <activity android:name=".Profile75Activity" android:exported="false" android:process=":profile75" android:configChanges="orientation|screenSize|keyboardHidden" />
+        <activity android:name=".Profile76Activity" android:exported="false" android:process=":profile76" android:configChanges="orientation|screenSize|keyboardHidden" />
+        <activity android:name=".Profile77Activity" android:exported="false" android:process=":profile77" android:configChanges="orientation|screenSize|keyboardHidden" />
+        <activity android:name=".Profile78Activity" android:exported="false" android:process=":profile78" android:configChanges="orientation|screenSize|keyboardHidden" />
+        <activity android:name=".Profile79Activity" android:exported="false" android:process=":profile79" android:configChanges="orientation|screenSize|keyboardHidden" />
+        <activity android:name=".Profile80Activity" android:exported="false" android:process=":profile80" android:configChanges="orientation|screenSize|keyboardHidden" />
+        <activity android:name=".Profile81Activity" android:exported="false" android:process=":profile81" android:configChanges="orientation|screenSize|keyboardHidden" />
+        <activity android:name=".Profile82Activity" android:exported="false" android:process=":profile82" android:configChanges="orientation|screenSize|keyboardHidden" />
+        <activity android:name=".Profile83Activity" android:exported="false" android:process=":profile83" android:configChanges="orientation|screenSize|keyboardHidden" />
+        <activity android:name=".Profile84Activity" android:exported="false" android:process=":profile84" android:configChanges="orientation|screenSize|keyboardHidden" />
+        <activity android:name=".Profile85Activity" android:exported="false" android:process=":profile85" android:configChanges="orientation|screenSize|keyboardHidden" />
+        <activity android:name=".Profile86Activity" android:exported="false" android:process=":profile86" android:configChanges="orientation|screenSize|keyboardHidden" />
+        <activity android:name=".Profile87Activity" android:exported="false" android:process=":profile87" android:configChanges="orientation|screenSize|keyboardHidden" />
+        <activity android:name=".Profile88Activity" android:exported="false" android:process=":profile88" android:configChanges="orientation|screenSize|keyboardHidden" />
+        <activity android:name=".Profile89Activity" android:exported="false" android:process=":profile89" android:configChanges="orientation|screenSize|keyboardHidden" />
+        <activity android:name=".Profile90Activity" android:exported="false" android:process=":profile90" android:configChanges="orientation|screenSize|keyboardHidden" />
+        <activity android:name=".Profile91Activity" android:exported="false" android:process=":profile91" android:configChanges="orientation|screenSize|keyboardHidden" />
+        <activity android:name=".Profile92Activity" android:exported="false" android:process=":profile92" android:configChanges="orientation|screenSize|keyboardHidden" />
+        <activity android:name=".Profile93Activity" android:exported="false" android:process=":profile93" android:configChanges="orientation|screenSize|keyboardHidden" />
+        <activity android:name=".Profile94Activity" android:exported="false" android:process=":profile94" android:configChanges="orientation|screenSize|keyboardHidden" />
+        <activity android:name=".Profile95Activity" android:exported="false" android:process=":profile95" android:configChanges="orientation|screenSize|keyboardHidden" />
+        <activity android:name=".Profile96Activity" android:exported="false" android:process=":profile96" android:configChanges="orientation|screenSize|keyboardHidden" />
+        <activity android:name=".Profile97Activity" android:exported="false" android:process=":profile97" android:configChanges="orientation|screenSize|keyboardHidden" />
+        <activity android:name=".Profile98Activity" android:exported="false" android:process=":profile98" android:configChanges="orientation|screenSize|keyboardHidden" />
+        <activity android:name=".Profile99Activity" android:exported="false" android:process=":profile99" android:configChanges="orientation|screenSize|keyboardHidden" />
+        <activity android:name=".Profile100Activity" android:exported="false" android:process=":profile100" android:configChanges="orientation|screenSize|keyboardHidden" />
+        <activity android:name=".Profile101Activity" android:exported="false" android:process=":profile101" android:configChanges="orientation|screenSize|keyboardHidden" />
+        <activity android:name=".Profile102Activity" android:exported="false" android:process=":profile102" android:configChanges="orientation|screenSize|keyboardHidden" />
+        <activity android:name=".Profile103Activity" android:exported="false" android:process=":profile103" android:configChanges="orientation|screenSize|keyboardHidden" />
+        <activity android:name=".Profile104Activity" android:exported="false" android:process=":profile104" android:configChanges="orientation|screenSize|keyboardHidden" />
+        <activity android:name=".Profile105Activity" android:exported="false" android:process=":profile105" android:configChanges="orientation|screenSize|keyboardHidden" />
+        <activity android:name=".Profile106Activity" android:exported="false" android:process=":profile106" android:configChanges="orientation|screenSize|keyboardHidden" />
+        <activity android:name=".Profile107Activity" android:exported="false" android:process=":profile107" android:configChanges="orientation|screenSize|keyboardHidden" />
+        <activity android:name=".Profile108Activity" android:exported="false" android:process=":profile108" android:configChanges="orientation|screenSize|keyboardHidden" />
+        <activity android:name=".Profile109Activity" android:exported="false" android:process=":profile109" android:configChanges="orientation|screenSize|keyboardHidden" />
+        <activity android:name=".Profile110Activity" android:exported="false" android:process=":profile110" android:configChanges="orientation|screenSize|keyboardHidden" />
+        <activity android:name=".Profile111Activity" android:exported="false" android:process=":profile111" android:configChanges="orientation|screenSize|keyboardHidden" />
+        <activity android:name=".Profile112Activity" android:exported="false" android:process=":profile112" android:configChanges="orientation|screenSize|keyboardHidden" />
+        <activity android:name=".Profile113Activity" android:exported="false" android:process=":profile113" android:configChanges="orientation|screenSize|keyboardHidden" />
+        <activity android:name=".Profile114Activity" android:exported="false" android:process=":profile114" android:configChanges="orientation|screenSize|keyboardHidden" />
+        <activity android:name=".Profile115Activity" android:exported="false" android:process=":profile115" android:configChanges="orientation|screenSize|keyboardHidden" />
+        <activity android:name=".Profile116Activity" android:exported="false" android:process=":profile116" android:configChanges="orientation|screenSize|keyboardHidden" />
+        <activity android:name=".Profile117Activity" android:exported="false" android:process=":profile117" android:configChanges="orientation|screenSize|keyboardHidden" />
+        <activity android:name=".Profile118Activity" android:exported="false" android:process=":profile118" android:configChanges="orientation|screenSize|keyboardHidden" />
+        <activity android:name=".Profile119Activity" android:exported="false" android:process=":profile119" android:configChanges="orientation|screenSize|keyboardHidden" />
+        <activity android:name=".Profile120Activity" android:exported="false" android:process=":profile120" android:configChanges="orientation|screenSize|keyboardHidden" />
+        <activity android:name=".Profile121Activity" android:exported="false" android:process=":profile121" android:configChanges="orientation|screenSize|keyboardHidden" />
+        <activity android:name=".Profile122Activity" android:exported="false" android:process=":profile122" android:configChanges="orientation|screenSize|keyboardHidden" />
+        <activity android:name=".Profile123Activity" android:exported="false" android:process=":profile123" android:configChanges="orientation|screenSize|keyboardHidden" />
+        <activity android:name=".Profile124Activity" android:exported="false" android:process=":profile124" android:configChanges="orientation|screenSize|keyboardHidden" />
+        <activity android:name=".Profile125Activity" android:exported="false" android:process=":profile125" android:configChanges="orientation|screenSize|keyboardHidden" />
+        <activity android:name=".Profile126Activity" android:exported="false" android:process=":profile126" android:configChanges="orientation|screenSize|keyboardHidden" />
+        <activity android:name=".Profile127Activity" android:exported="false" android:process=":profile127" android:configChanges="orientation|screenSize|keyboardHidden" />
+        <activity android:name=".Profile128Activity" android:exported="false" android:process=":profile128" android:configChanges="orientation|screenSize|keyboardHidden" />
+        <activity android:name=".Profile129Activity" android:exported="false" android:process=":profile129" android:configChanges="orientation|screenSize|keyboardHidden" />
+        <activity android:name=".Profile130Activity" android:exported="false" android:process=":profile130" android:configChanges="orientation|screenSize|keyboardHidden" />
+        <activity android:name=".Profile131Activity" android:exported="false" android:process=":profile131" android:configChanges="orientation|screenSize|keyboardHidden" />
+        <activity android:name=".Profile132Activity" android:exported="false" android:process=":profile132" android:configChanges="orientation|screenSize|keyboardHidden" />
+        <activity android:name=".Profile133Activity" android:exported="false" android:process=":profile133" android:configChanges="orientation|screenSize|keyboardHidden" />
+        <activity android:name=".Profile134Activity" android:exported="false" android:process=":profile134" android:configChanges="orientation|screenSize|keyboardHidden" />
+        <activity android:name=".Profile135Activity" android:exported="false" android:process=":profile135" android:configChanges="orientation|screenSize|keyboardHidden" />
+        <activity android:name=".Profile136Activity" android:exported="false" android:process=":profile136" android:configChanges="orientation|screenSize|keyboardHidden" />
+        <activity android:name=".Profile137Activity" android:exported="false" android:process=":profile137" android:configChanges="orientation|screenSize|keyboardHidden" />
+        <activity android:name=".Profile138Activity" android:exported="false" android:process=":profile138" android:configChanges="orientation|screenSize|keyboardHidden" />
+        <activity android:name=".Profile139Activity" android:exported="false" android:process=":profile139" android:configChanges="orientation|screenSize|keyboardHidden" />
+        <activity android:name=".Profile140Activity" android:exported="false" android:process=":profile140" android:configChanges="orientation|screenSize|keyboardHidden" />
+        <activity android:name=".Profile141Activity" android:exported="false" android:process=":profile141" android:configChanges="orientation|screenSize|keyboardHidden" />
+        <activity android:name=".Profile142Activity" android:exported="false" android:process=":profile142" android:configChanges="orientation|screenSize|keyboardHidden" />
+        <activity android:name=".Profile143Activity" android:exported="false" android:process=":profile143" android:configChanges="orientation|screenSize|keyboardHidden" />
+        <activity android:name=".Profile144Activity" android:exported="false" android:process=":profile144" android:configChanges="orientation|screenSize|keyboardHidden" />
+        <activity android:name=".Profile145Activity" android:exported="false" android:process=":profile145" android:configChanges="orientation|screenSize|keyboardHidden" />
+        <activity android:name=".Profile146Activity" android:exported="false" android:process=":profile146" android:configChanges="orientation|screenSize|keyboardHidden" />
+        <activity android:name=".Profile147Activity" android:exported="false" android:process=":profile147" android:configChanges="orientation|screenSize|keyboardHidden" />
+        <activity android:name=".Profile148Activity" android:exported="false" android:process=":profile148" android:configChanges="orientation|screenSize|keyboardHidden" />
+        <activity android:name=".Profile149Activity" android:exported="false" android:process=":profile149" android:configChanges="orientation|screenSize|keyboardHidden" />
+        <activity android:name=".Profile150Activity" android:exported="false" android:process=":profile150" android:configChanges="orientation|screenSize|keyboardHidden" />
+        <activity android:name=".Profile151Activity" android:exported="false" android:process=":profile151" android:configChanges="orientation|screenSize|keyboardHidden" />
+        <activity android:name=".Profile152Activity" android:exported="false" android:process=":profile152" android:configChanges="orientation|screenSize|keyboardHidden" />
+        <activity android:name=".Profile153Activity" android:exported="false" android:process=":profile153" android:configChanges="orientation|screenSize|keyboardHidden" />
+        <activity android:name=".Profile154Activity" android:exported="false" android:process=":profile154" android:configChanges="orientation|screenSize|keyboardHidden" />
+        <activity android:name=".Profile155Activity" android:exported="false" android:process=":profile155" android:configChanges="orientation|screenSize|keyboardHidden" />
+        <activity android:name=".Profile156Activity" android:exported="false" android:process=":profile156" android:configChanges="orientation|screenSize|keyboardHidden" />
+        <activity android:name=".Profile157Activity" android:exported="false" android:process=":profile157" android:configChanges="orientation|screenSize|keyboardHidden" />
+        <activity android:name=".Profile158Activity" android:exported="false" android:process=":profile158" android:configChanges="orientation|screenSize|keyboardHidden" />
+        <activity android:name=".Profile159Activity" android:exported="false" android:process=":profile159" android:configChanges="orientation|screenSize|keyboardHidden" />
+        <activity android:name=".Profile160Activity" android:exported="false" android:process=":profile160" android:configChanges="orientation|screenSize|keyboardHidden" />
+        <activity android:name=".Profile161Activity" android:exported="false" android:process=":profile161" android:configChanges="orientation|screenSize|keyboardHidden" />
+        <activity android:name=".Profile162Activity" android:exported="false" android:process=":profile162" android:configChanges="orientation|screenSize|keyboardHidden" />
+        <activity android:name=".Profile163Activity" android:exported="false" android:process=":profile163" android:configChanges="orientation|screenSize|keyboardHidden" />
+        <activity android:name=".Profile164Activity" android:exported="false" android:process=":profile164" android:configChanges="orientation|screenSize|keyboardHidden" />
+        <activity android:name=".Profile165Activity" android:exported="false" android:process=":profile165" android:configChanges="orientation|screenSize|keyboardHidden" />
+        <activity android:name=".Profile166Activity" android:exported="false" android:process=":profile166" android:configChanges="orientation|screenSize|keyboardHidden" />
+        <activity android:name=".Profile167Activity" android:exported="false" android:process=":profile167" android:configChanges="orientation|screenSize|keyboardHidden" />
+        <activity android:name=".Profile168Activity" android:exported="false" android:process=":profile168" android:configChanges="orientation|screenSize|keyboardHidden" />
+        <activity android:name=".Profile169Activity" android:exported="false" android:process=":profile169" android:configChanges="orientation|screenSize|keyboardHidden" />
+        <activity android:name=".Profile170Activity" android:exported="false" android:process=":profile170" android:configChanges="orientation|screenSize|keyboardHidden" />
+        <activity android:name=".Profile171Activity" android:exported="false" android:process=":profile171" android:configChanges="orientation|screenSize|keyboardHidden" />
+        <activity android:name=".Profile172Activity" android:exported="false" android:process=":profile172" android:configChanges="orientation|screenSize|keyboardHidden" />
+        <activity android:name=".Profile173Activity" android:exported="false" android:process=":profile173" android:configChanges="orientation|screenSize|keyboardHidden" />
+        <activity android:name=".Profile174Activity" android:exported="false" android:process=":profile174" android:configChanges="orientation|screenSize|keyboardHidden" />
+        <activity android:name=".Profile175Activity" android:exported="false" android:process=":profile175" android:configChanges="orientation|screenSize|keyboardHidden" />
+        <activity android:name=".Profile176Activity" android:exported="false" android:process=":profile176" android:configChanges="orientation|screenSize|keyboardHidden" />
+        <activity android:name=".Profile177Activity" android:exported="false" android:process=":profile177" android:configChanges="orientation|screenSize|keyboardHidden" />
+        <activity android:name=".Profile178Activity" android:exported="false" android:process=":profile178" android:configChanges="orientation|screenSize|keyboardHidden" />
+        <activity android:name=".Profile179Activity" android:exported="false" android:process=":profile179" android:configChanges="orientation|screenSize|keyboardHidden" />
+        <activity android:name=".Profile180Activity" android:exported="false" android:process=":profile180" android:configChanges="orientation|screenSize|keyboardHidden" />
+        <activity android:name=".Profile181Activity" android:exported="false" android:process=":profile181" android:configChanges="orientation|screenSize|keyboardHidden" />
+        <activity android:name=".Profile182Activity" android:exported="false" android:process=":profile182" android:configChanges="orientation|screenSize|keyboardHidden" />
+        <activity android:name=".Profile183Activity" android:exported="false" android:process=":profile183" android:configChanges="orientation|screenSize|keyboardHidden" />
+        <activity android:name=".Profile184Activity" android:exported="false" android:process=":profile184" android:configChanges="orientation|screenSize|keyboardHidden" />
+        <activity android:name=".Profile185Activity" android:exported="false" android:process=":profile185" android:configChanges="orientation|screenSize|keyboardHidden" />
+        <activity android:name=".Profile186Activity" android:exported="false" android:process=":profile186" android:configChanges="orientation|screenSize|keyboardHidden" />
+        <activity android:name=".Profile187Activity" android:exported="false" android:process=":profile187" android:configChanges="orientation|screenSize|keyboardHidden" />
+        <activity android:name=".Profile188Activity" android:exported="false" android:process=":profile188" android:configChanges="orientation|screenSize|keyboardHidden" />
+        <activity android:name=".Profile189Activity" android:exported="false" android:process=":profile189" android:configChanges="orientation|screenSize|keyboardHidden" />
+        <activity android:name=".Profile190Activity" android:exported="false" android:process=":profile190" android:configChanges="orientation|screenSize|keyboardHidden" />
+        <activity android:name=".Profile191Activity" android:exported="false" android:process=":profile191" android:configChanges="orientation|screenSize|keyboardHidden" />
+        <activity android:name=".Profile192Activity" android:exported="false" android:process=":profile192" android:configChanges="orientation|screenSize|keyboardHidden" />
+        <activity android:name=".Profile193Activity" android:exported="false" android:process=":profile193" android:configChanges="orientation|screenSize|keyboardHidden" />
+        <activity android:name=".Profile194Activity" android:exported="false" android:process=":profile194" android:configChanges="orientation|screenSize|keyboardHidden" />
+        <activity android:name=".Profile195Activity" android:exported="false" android:process=":profile195" android:configChanges="orientation|screenSize|keyboardHidden" />
+        <activity android:name=".Profile196Activity" android:exported="false" android:process=":profile196" android:configChanges="orientation|screenSize|keyboardHidden" />
+        <activity android:name=".Profile197Activity" android:exported="false" android:process=":profile197" android:configChanges="orientation|screenSize|keyboardHidden" />
+        <activity android:name=".Profile198Activity" android:exported="false" android:process=":profile198" android:configChanges="orientation|screenSize|keyboardHidden" />
+        <activity android:name=".Profile199Activity" android:exported="false" android:process=":profile199" android:configChanges="orientation|screenSize|keyboardHidden" />
+        <activity android:name=".Profile200Activity" android:exported="false" android:process=":profile200" android:configChanges="orientation|screenSize|keyboardHidden" />
+
+    </application>
+</manifest>

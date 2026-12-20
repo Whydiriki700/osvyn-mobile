@@ -19,20 +19,29 @@ import java.util.List;
  */
 public final class ProfileStore {
 
-    // Profile limit, set per edition at build time (Master's order,
-    // 1 Dec 2026, superseding the single 50 cap of 29 Nov 2026):
-    // User edition = 10. Master edition = 0, and 0 is an explicit
-    // NO-LIMIT sentinel: canAdd() never compares the profile count
-    // against any cap when the value is 0 or less, so the Master
-    // edition carries no hidden large number as its limit. The
-    // refusal lives in canAdd() so the Hub dialog and the import
-    // path enforce the same number. The resting tree value is the
-    // User edition's 10, the restrictive one, so a build that forgets
-    // to set the edition fails safe. SLOT_POOL is a separate
-    // mechanism: Android requires one declared activity component
-    // per profile process, and the build declares 200 of them
-    // (Profile1Activity..Profile200Activity, generated stubs).
-    public static final int MAX_PROFILES = 10;
+    // Edition model, set per edition at build time. Two separate
+    // build-time values (paid package architecture stage, Master's
+    // decisions 9 Dec 2026, superseding the single-value model of
+    // 1 Dec 2026 where MAX_PROFILES alone also identified the
+    // edition):
+    //   MAX_PROFILES  the profile cap. 0 or less is an explicit
+    //                 NO-LIMIT sentinel: canAdd() never compares
+    //                 the profile count against any cap then.
+    //   BRIDGE_SUITE  whether the phone-to-Hub Bridge suite
+    //                 (pairing, bridge service, notification and
+    //                 SMS relays) exists in this build at all.
+    // The three editions are: GRATIS = cap 3 + suite off;
+    // BERBAYAR = cap 10 + suite on; MASTER = cap 0 + suite on.
+    // The refusal lives in canAdd() so the Hub dialog and the
+    // import path enforce the same number. The resting tree
+    // values are the GRATIS edition's, the most restrictive, so
+    // a build that forgets to set the edition fails safe.
+    // SLOT_POOL is a separate mechanism: Android requires one
+    // declared activity component per profile process, and the
+    // build declares 200 of them (Profile1Activity..
+    // Profile200Activity, generated stubs).
+    public static final int MAX_PROFILES = 3;
+    public static final boolean BRIDGE_SUITE = false;
     public static final int SLOT_POOL = 200;
     public static final String MUSE_URL = "https://muse.ai/";
 
@@ -168,6 +177,31 @@ public final class ProfileStore {
      *  Master edition): this returns true without any size comparison. */
     public static boolean canAdd(List<Profile> profiles) {
         return MAX_PROFILES <= 0 || profiles.size() < MAX_PROFILES;
+    }
+
+    /** Display name of this build's edition, derived from the two
+     *  build-time edition values above (never stored separately). */
+    public static String namaEdisi() {
+        if (MAX_PROFILES <= 0) return "Edisi Master";
+        return BRIDGE_SUITE ? "Osvyn Mobile" : "Edisi Gratis";
+    }
+
+    // Lisensi hidup di web saja (keputusan Master P4, paket
+    // berbayar tahap 5): aplikasi TIDAK memuat aktivasi atau
+    // kunci lisensi; baris Lisensi hanya penunjuk ke halaman
+    // web tempat pembeli memasukkan lisensi dan mengunduh
+    // APK. URL final mengikuti tahap landing page (tahap 11)
+    // dan hidup di SATU konstanta ini.
+    public static final String URL_LISENSI_WEB = "https://osvynspace.my.id/mobile";
+    // Harga langganan terkunci Master 2026-12-09.
+    public static final String HARGA_BERBAYAR = "Rp99.000/bulan";
+
+    /** Subtitle for the Lisensi pointer row: edition name plus
+     *  the web action that edition takes there. */
+    public static String subjudulLisensi() {
+        if (MAX_PROFILES <= 0) return "Edisi Master";
+        if (BRIDGE_SUITE) return "Osvyn Mobile · Kelola langganan di web";
+        return "Edisi Gratis · Osvyn Mobile " + HARGA_BERBAYAR + " di web";
     }
 
     /** Smallest free slot in 1..SLOT_POOL, or -1 when the pool is full. */

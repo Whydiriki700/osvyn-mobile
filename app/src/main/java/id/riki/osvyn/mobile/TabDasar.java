@@ -53,11 +53,17 @@ public abstract class TabDasar extends Activity {
 
     protected TextView tv(String text, float sp, int color, Typeface tf) {
         TextView t = new TextView(this);
-        t.setText(text);
+        t.setText(Bahasa.t(this, text));
         t.setTextSize(sp);
         t.setTextColor(color);
         t.setTypeface(tf != null ? tf : Fonts.regular(this));
         return t;
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        Bahasa.pohon(this, getWindow().getDecorView());
     }
 
     protected void terapkanTema() {
@@ -129,6 +135,9 @@ public abstract class TabDasar extends Activity {
         row.addView(t);
         if (kanan != null) {
             TextView k = tv(kanan, 12, INK3, Fonts.regular(this));
+            k.setSingleLine(true);
+            k.setEllipsize(android.text.TextUtils.TruncateAt.END);
+            k.setMaxWidth((int) (getResources().getDisplayMetrics().widthPixels * 0.45f));
             row.addView(k);
         }
         TextView panah = tv("›", 16, INK3, Fonts.regular(this));
@@ -293,6 +302,13 @@ public abstract class TabDasar extends Activity {
      * neutral glyph in the same box.
      */
     protected View barisMenuSlot(String judul, String kanan, View.OnClickListener aksi) {
+        return barisMenuSlot(judul, kanan, R.drawable.ic_slot_netral, aksi);
+    }
+
+    /** Same row with a per-entry glyph (Lainnya icon revision,
+     *  preview package, Master's ACC 9 Dec 2026): only the glyph
+     *  changes; the box, card, right text and chevron stay. */
+    protected View barisMenuSlot(String judul, String kanan, int ikonRes, View.OnClickListener aksi) {
         LinearLayout row = new LinearLayout(this);
         row.setOrientation(LinearLayout.HORIZONTAL);
         row.setGravity(android.view.Gravity.CENTER_VERTICAL);
@@ -307,7 +323,7 @@ public abstract class TabDasar extends Activity {
         kotak.setBackground(round(warnaRedup(), 10, 0));
         kotak.setLayoutParams(new LinearLayout.LayoutParams(dp(38), dp(38)));
         android.widget.ImageView glif = new android.widget.ImageView(this);
-        glif.setImageResource(R.drawable.ic_slot_netral);
+        glif.setImageResource(ikonRes);
         glif.setColorFilter(INK2);
         glif.setLayoutParams(new LinearLayout.LayoutParams(dp(22), dp(22)));
         kotak.addView(glif);
@@ -320,6 +336,9 @@ public abstract class TabDasar extends Activity {
         row.addView(t);
         if (kanan != null) {
             TextView k = tv(kanan, 12, INK3, Fonts.regular(this));
+            k.setSingleLine(true);
+            k.setEllipsize(android.text.TextUtils.TruncateAt.END);
+            k.setMaxWidth((int) (getResources().getDisplayMetrics().widthPixels * 0.45f));
             row.addView(k);
         }
         TextView panah = tv("›", 16, INK3, Fonts.regular(this));

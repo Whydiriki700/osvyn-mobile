@@ -1,8 +1,7 @@
 *.apk
-*.idsig
+*.apk.idsig
 *.keystore
 signing-backup/
-app/build/
-.gradle/
-
 local.properties
+build/
+.gradle/

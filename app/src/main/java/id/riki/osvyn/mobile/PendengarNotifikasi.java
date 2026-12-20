@@ -20,7 +20,7 @@ public class PendengarNotifikasi extends NotificationListenerService {
 
     @Override
     public void onNotificationPosted(StatusBarNotification sbn) {
-        if (!JembatanKlien.edisiMaster() || !JembatanKlien.terpasang(this)) return;
+        if (!JembatanKlien.suiteJembatan() || !JembatanKlien.terpasang(this)) return;
         if (getPackageName().equals(sbn.getPackageName())) return;
         try {
             Notification n = sbn.getNotification();

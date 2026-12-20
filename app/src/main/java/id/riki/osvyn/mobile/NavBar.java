@@ -89,7 +89,7 @@ public final class NavBar {
             iv.setLayoutParams(new LinearLayout.LayoutParams(dp(act, 24), dp(act, 24)));
             item.addView(iv);
             TextView lb = new TextView(act);
-            lb.setText(LABEL[i]);
+            lb.setText(Bahasa.t(act, LABEL[i]));
             lb.setTextSize(12f);
             lb.setTextColor(warna);
             lb.setTypeface(nyala ? Fonts.semibold(act) : Fonts.regular(act));

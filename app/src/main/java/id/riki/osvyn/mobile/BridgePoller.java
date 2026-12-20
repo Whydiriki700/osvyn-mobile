@@ -7,8 +7,12 @@ import org.json.JSONObject;
 
 /**
  * Incoming Bridge message notifications (1.8.0; Master's order,
- * 3 Dec 2026): while the phone bridge service runs, poll the PC
- * Bridge conversation list; a conversation that gains an entry
+ * 3 Dec 2026): paired device tahap 4 mengganti polling 20
+ * detik kelas ini dengan dorongan saluran /v1/hp/ws. Kelas ini
+ * kini hanya menyemak daftar percakapan PC Bridge SEKALI saat
+ * dipanggil: saat saluran tersambung (benih + kejar ketinggalan)
+ * dan saat bingkai bridge tiba (identitas perubahan ruang,
+ * tanpa isi). Percakapan yang bertambah entri
  * whose sender is not Master raises a SOUNDING notification by
  * default. Silence comes only from switches the user chose: the
  * global sound switch, the global mute, or the per-conversation
@@ -20,40 +24,23 @@ import org.json.JSONObject;
  */
 public final class BridgePoller {
 
-    private static Thread utas;
-    private static volatile boolean jalan = false;
-
     private BridgePoller() {
     }
 
-    public static synchronized void mulai(Context ctx) {
-        if (jalan) return;
-        jalan = true;
+    /** Semak sekali di utas latar (sambung saluran / bingkai
+     *  bridge). Tidak ada putaran berkala lagi. */
+    public static void semakSekarang(Context ctx) {
         final Context app = ctx.getApplicationContext();
-        utas = new Thread(() -> putaran(app), "bridge-poller");
-        utas.setDaemon(true);
-        utas.start();
-    }
-
-    public static synchronized void berhenti() {
-        jalan = false;
-        if (utas != null) utas.interrupt();
-        utas = null;
-    }
-
-    private static void putaran(Context ctx) {
-        while (jalan) {
+        Thread t = new Thread(() -> {
             try {
-                if (JembatanKlien.terpasang(ctx)) semak(ctx);
+                if (JembatanKlien.terpasang(app)) semak(app);
             } catch (Exception ignored) {
-                // A failed poll is silent; the next round retries.
+                // Semak gagal diam; bingkai bridge berikutnya
+                // atau sambung ulang berikutnya menyemak lagi.
             }
-            try {
-                Thread.sleep(20000);
-            } catch (InterruptedException e) {
-                return;
-            }
-        }
+        }, "bridge-semak");
+        t.setDaemon(true);
+        t.start();
     }
 
     private static void semak(Context ctx) {

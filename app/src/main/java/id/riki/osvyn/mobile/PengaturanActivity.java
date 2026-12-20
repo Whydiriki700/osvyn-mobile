@@ -27,7 +27,9 @@ public class PengaturanActivity extends TabDasar {
         bingkai(NavBar.LAINNYA, "Pengaturan");
         bangunAkun();
         bangunTampilan();
+        bangunBahasa();
         bangunNotifikasi();
+        bangunJaringan();
         bangunAplikasi();
     }
 
@@ -42,7 +44,9 @@ public class PengaturanActivity extends TabDasar {
         isi.addView(h);
         bangunAkun();
         bangunTampilan();
+        bangunBahasa();
         bangunNotifikasi();
+        bangunJaringan();
         bangunAplikasi();
     }
 
@@ -198,6 +202,91 @@ public class PengaturanActivity extends TabDasar {
     }
 
 
+
+    // ---------- Bahasa (1.9.5) ----------
+
+    /**
+     * Pemilih bahasa di permukaan Settings existing: satu baris
+     * menu sekeluarga baris lain, ketuk membuka sheet bawah berisi
+     * 14 bahasa Asia, nama asli plus nama Indonesianya, bahasa
+     * aktif bercentang aksen. Memilih menyimpan lalu recreate,
+     * bahasa langsung berlaku di layar yang sama.
+     */
+    private void bangunBahasa() {
+        isi.addView(kepalaGrup("BAHASA"));
+        isi.addView(barisMenu("Bahasa aplikasi", Bahasa.namaAktif(this),
+                v -> dialogBahasa()));
+    }
+
+    private void dialogBahasa() {
+        android.app.Dialog dlg = new android.app.Dialog(this);
+        LinearLayout card = new LinearLayout(this);
+        card.setOrientation(LinearLayout.VERTICAL);
+        card.setBackground(round(PANEL, 16, 0));
+        card.setPadding(dp(20), dp(16), dp(20), dp(14));
+        card.addView(tv("Pilih bahasa", 16, INK, Fonts.semibold(this)));
+        android.widget.ScrollView gulir = new android.widget.ScrollView(this);
+        LinearLayout daftar = new LinearLayout(this);
+        daftar.setOrientation(LinearLayout.VERTICAL);
+        String aktif = Bahasa.pilihan(this);
+        for (int i = 0; i < Bahasa.KODE.length; i++) {
+            final String kode = Bahasa.KODE[i];
+            LinearLayout row = new LinearLayout(this);
+            row.setOrientation(LinearLayout.HORIZONTAL);
+            row.setGravity(Gravity.CENTER_VERTICAL);
+            row.setPadding(dp(4), dp(11), dp(4), dp(11));
+            row.setMinimumHeight(dp(52));
+            LinearLayout teks = new LinearLayout(this);
+            teks.setOrientation(LinearLayout.VERTICAL);
+            teks.setLayoutParams(new LinearLayout.LayoutParams(
+                    0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+            TextView nama = tv(Bahasa.NAMA_ASLI[i], 15, INK, Fonts.regular(this));
+            nama.setSingleLine(false);
+            teks.addView(nama);
+            TextView ket = tv(Bahasa.NAMA_ID[i], 12, INK3, Fonts.regular(this));
+            teks.addView(ket);
+            row.addView(teks);
+            if (kode.equals(aktif)) {
+                TextView dipakai = tv("Dipakai", 12, NavBar.AKSEN, Fonts.semibold(this));
+                dipakai.setPadding(dp(8), 0, dp(8), 0);
+                row.addView(dipakai);
+                row.addView(Ui.lencanaCentang(this, 26, 15, 0, 0));
+            }
+            row.setOnClickListener(v -> {
+                Ui.haptic(v);
+                dlg.dismiss();
+                if (!kode.equals(Bahasa.pilihan(this))) {
+                    Bahasa.simpan(this, kode);
+                    recreate();
+                }
+            });
+            daftar.addView(row);
+        }
+        gulir.addView(daftar);
+        LinearLayout.LayoutParams glp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, dp(420));
+        glp.topMargin = dp(8);
+        gulir.setLayoutParams(glp);
+        card.addView(gulir);
+        dlg.setContentView(card);
+        if (dlg.getWindow() != null) {
+            dlg.getWindow().setBackgroundDrawable(
+                    new android.graphics.drawable.ColorDrawable(android.graphics.Color.TRANSPARENT));
+            dlg.getWindow().setLayout(ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT);
+            dlg.getWindow().setGravity(Gravity.BOTTOM);
+        }
+        dlg.show();
+        if (android.provider.Settings.Global.getFloat(getContentResolver(),
+                android.provider.Settings.Global.ANIMATOR_DURATION_SCALE, 1f) != 0f) {
+            card.setTranslationY(dp(48));
+            card.setAlpha(0f);
+            card.animate().translationY(0f).alpha(1f).setDuration(240)
+                    .setInterpolator(new android.view.animation.PathInterpolator(0.22f, 1f, 0.36f, 1f))
+                    .start();
+        }
+    }
+
     // ---------- Notifikasi ----------
 
     private View barisSaklar(String judul, boolean nyala, View.OnClickListener aksi) {
@@ -221,14 +310,29 @@ public class PengaturanActivity extends TabDasar {
         }));
     }
 
+    // ---------- Jaringan WireGuard ----------
+
+    private void bangunJaringan() {
+        isi.addView(kepalaGrup("JARINGAN"));
+        isi.addView(barisMenu("Jaringan",
+                DaftarWireGuard.daftar(this).length() + " config", v ->
+                startActivity(new android.content.Intent(this, JaringanActivity.class))));
+    }
+
     // ---------- Aplikasi ----------
 
     private void bangunAplikasi() {
         isi.addView(kepalaGrup("APLIKASI"));
         isi.addView(barisMenu("Lisensi",
-                ProfileStore.MAX_PROFILES <= 0 ? "Edisi Master" : "Edisi Pengguna", null));
+                ProfileStore.subjudulLisensi(), v -> {
+                    try {
+                        startActivity(new android.content.Intent(
+                                android.content.Intent.ACTION_VIEW,
+                                android.net.Uri.parse(ProfileStore.URL_LISENSI_WEB)));
+                    } catch (Exception e) { /* tidak ada peramban: baris tetap penunjuk */ }
+                }));
         isi.addView(barisMenu("Versi", JembatanKlien.versiApp(this) + " · Migrasi Hub", null));
-        isi.addView(barisMenu("Pembaruan", "Periksa di halaman Profil", v ->
-                startActivity(new android.content.Intent(this, MainActivity.class))));
+        isi.addView(barisMenu("Pembaruan", JembatanKlien.versiApp(this), v ->
+                Pembaruan.buka(this)));
     }
 }

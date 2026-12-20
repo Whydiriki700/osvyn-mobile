@@ -3,6 +3,7 @@
     package="id.riki.osvyn.mobile">
 
     <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <!-- Galeri (2026-12-03): menulis foto/video unduhan ke folder
          publik di Android 9 ke bawah supaya masuk Galeri. Di
          Android 10+ MediaStore tidak butuh izin ini. -->
@@ -16,6 +17,7 @@
     <uses-permission android:name="android.permission.BLUETOOTH" android:maxSdkVersion="30" />
     <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
     <uses-permission android:name="android.permission.VIBRATE" />
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
     <uses-permission android:name="android.permission.USE_FINGERPRINT" />
@@ -66,7 +68,23 @@
             android:exported="false" />
 
         <activity
+            android:name=".JaringanActivity"
+            android:exported="false" />
+
+        <activity
             android:name=".PengaturanActivity"
+            android:exported="false" />
+
+        <activity
+            android:name=".OperatorActivity"
+            android:exported="false" />
+
+        <activity
+            android:name=".JalankanOperatorActivity"
+            android:exported="false" />
+
+        <activity
+            android:name=".ImporHubActivity"
             android:exported="false" />
 
         <receiver
@@ -325,5 +343,10 @@
         <activity android:name=".Profile199Activity" android:exported="false" android:process=":profile199" android:configChanges="orientation|screenSize|keyboardHidden" />
         <activity android:name=".Profile200Activity" android:exported="false" android:process=":profile200" android:configChanges="orientation|screenSize|keyboardHidden" />
 
+            <provider
+            android:name=".PenyediaBerkas"
+            android:authorities="id.riki.osvyn.mobile.berkas"
+            android:exported="false"
+            android:grantUriPermissions="true" />
     </application>
 </manifest>

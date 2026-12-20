@@ -77,6 +77,7 @@ public abstract class BaseProfileActivity extends Activity {
     public static final String EXTRA_PROFILE_NAME = "profile_name";
     public static final String EXTRA_SLOT = "slot";
     public static final String EXTRA_WIPE = "wipe";
+    public static final String EXTRA_KELUAR_LOGIN = "keluar_login";
 
     private static final long DEEP_SLEEP_MS = 180_000L;
     private static final int FILE_CHOOSER_REQUEST = 1001;
@@ -223,7 +224,22 @@ public abstract class BaseProfileActivity extends Activity {
         myProfileName = profileName;
         mySlotValue = slot;
 
+        SectionTambahan.pasangSesiTertunda(this, slot);
         buildUi(profileName, slot);
+        if (getIntent() != null && getIntent().getBooleanExtra(EXTRA_KELUAR_LOGIN, false)) {
+            // Keluar dan log in kembali: sesi profil ini saja dibersihkan,
+            // profil lain dan data aplikasi tidak disentuh.
+            try {
+                WebStorage.getInstance().deleteAllData();
+                CookieManager cm = CookieManager.getInstance();
+                cm.removeAllCookies(null);
+                cm.flush();
+                webView.clearCache(true);
+                webView.clearHistory();
+            } catch (Exception ignored) {
+            }
+            Bahasa.toast(this, "Sudah keluar, silakan log in kembali", Toast.LENGTH_LONG).show();
+        }
         webView.loadUrl(ProfileStore.MUSE_URL);
     }
 
@@ -241,7 +257,7 @@ public abstract class BaseProfileActivity extends Activity {
             out.write("done".getBytes(StandardCharsets.UTF_8));
         } catch (Exception ignored) {
         }
-        Toast.makeText(this, "Profile data wiped", Toast.LENGTH_SHORT).show();
+        Bahasa.toast(this, "Profile data wiped", Toast.LENGTH_SHORT).show();
         finish();
     }
 
@@ -681,7 +697,7 @@ public abstract class BaseProfileActivity extends Activity {
                 }
             }
         };
-        registerReceiver(pdfSelesai, new IntentFilter(DownloadManager.ACTION_DOWNLOAD_COMPLETE));
+        if (android.os.Build.VERSION.SDK_INT >= 33) registerReceiver(pdfSelesai, new IntentFilter(DownloadManager.ACTION_DOWNLOAD_COMPLETE), Context.RECEIVER_EXPORTED); else registerReceiver(pdfSelesai, new IntentFilter(DownloadManager.ACTION_DOWNLOAD_COMPLETE));
 
         setContentView(root);
     }
@@ -1658,7 +1674,7 @@ public abstract class BaseProfileActivity extends Activity {
             String js = "window.__osvynUnduhUrl && window.__osvynUnduhUrl('"
                     + url.replace("'", "") + "','" + name.replace("'", "") + "')";
             src.evaluateJavascript(js, null);
-            Toast.makeText(this, "Downloading " + name, Toast.LENGTH_SHORT).show();
+            Bahasa.toast(this, "Downloading " + name, Toast.LENGTH_SHORT).show();
             return -1;
         }
         try {
@@ -1672,10 +1688,10 @@ public abstract class BaseProfileActivity extends Activity {
             setDlDestination(req, name);
             DownloadManager dm = (DownloadManager) getSystemService(Context.DOWNLOAD_SERVICE);
             long idBaru = dm == null ? -1 : dm.enqueue(req);
-            Toast.makeText(this, "Downloading " + name, Toast.LENGTH_SHORT).show();
+            Bahasa.toast(this, "Downloading " + name, Toast.LENGTH_SHORT).show();
             return idBaru;
         } catch (Exception e) {
-            Toast.makeText(this,
+            Bahasa.toast(this,
                     "Download failed: " + e.getClass().getSimpleName(), Toast.LENGTH_LONG).show();
             return -1;
         }
@@ -1717,7 +1733,7 @@ public abstract class BaseProfileActivity extends Activity {
         int koma = s.indexOf(',');
         if (koma < 0) return;
         String b64 = s.substring(koma + 1);
-        Toast.makeText(this, "Downloading dokumen.pdf", Toast.LENGTH_SHORT).show();
+        Bahasa.toast(this, "Downloading dokumen.pdf", Toast.LENGTH_SHORT).show();
         new Thread(() -> {
             try {
                 byte[] bytes = Base64.decode(b64, Base64.DEFAULT);
@@ -1762,7 +1778,7 @@ public abstract class BaseProfileActivity extends Activity {
                         | Intent.FLAG_ACTIVITY_NEW_TASK);
                 startActivity(i);
             } catch (Exception e) {
-                Toast.makeText(BaseProfileActivity.this,
+                Bahasa.toast(BaseProfileActivity.this,
                         "PDF saved, but no viewer could open it", Toast.LENGTH_LONG).show();
             }
         });
@@ -1941,7 +1957,7 @@ public abstract class BaseProfileActivity extends Activity {
     }
 
     private void toastOnUi(String msg) {
-        runOnUiThread(() -> Toast.makeText(BaseProfileActivity.this, msg, Toast.LENGTH_LONG).show());
+        runOnUiThread(() -> Bahasa.toast(BaseProfileActivity.this, msg, Toast.LENGTH_LONG).show());
     }
 
     static final String BRIDGE_JS = """
@@ -2244,6 +2260,7 @@ public abstract class BaseProfileActivity extends Activity {
     @Override
     protected void onResume() {
         super.onResume();
+        Bahasa.pohon(this, getWindow().getDecorView());
         // App lock gate (1.7.0): profiles ask for the PIN themselves
         // after a long backgrounding, not only Splash at cold start.
         if (!LockGate.enforceIfNeeded(this)) {

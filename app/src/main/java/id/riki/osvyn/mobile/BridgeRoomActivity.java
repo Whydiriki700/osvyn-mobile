@@ -33,6 +33,23 @@ public class BridgeRoomActivity extends TabDasar {
     private String nama;
     private String lawan;
     private boolean grup;
+    // Penjawab grup (semantik FINAL Master 2026-12-09 malam:
+    // kewajiban menjawab PER ROLE). Tiga mode penunjukan:
+    // PERAN (tugas jatuh ke penjawab peran grup), ANGGOTA
+    // (floor ke satu anggota), PENGUMUMAN (eksplisit, nol
+    // tugas, tertulis jelas di keping). Bawaan ruang: PERAN
+    // bila grup punya penjawab peran, selain itu PENGUMUMAN.
+    private static final int MODE_PERAN = 0;
+    private static final int MODE_ANGGOTA = 1;
+    private static final int MODE_PENGUMUMAN = 2;
+    private int modePenjawab = MODE_PENGUMUMAN;
+    private boolean peranDimuat = false;
+    private String penjawabId = "";
+    private String penjawabNama = "";
+    private TextView chipPenjawab;
+    private final java.util.List<String> anggotaIds = new java.util.ArrayList<>();
+    private final java.util.List<String> anggotaNama = new java.util.ArrayList<>();
+    private final java.util.List<String> peranIds = new java.util.ArrayList<>();
     private LinearLayout kolom;
     private ScrollView gulir;
     private EditText tulis;
@@ -151,6 +168,22 @@ public class BridgeRoomActivity extends TabDasar {
         tlp.rightMargin = dp(10);
         tumpukan.setLayoutParams(tlp);
         kepala.addView(tumpukan);
+        if (grup) {
+            // Pintu ajak anggota (keputusan Master 2026-12-10,
+            // Pilihan B paket grup Mobile): ikon tambah di
+            // header ruang grup, membuka sheet ajak berbentuk
+            // pemilih yang sama seperti ajak saat pembuatan.
+            ImageView ajak = new ImageView(this);
+            ajak.setImageResource(R.drawable.ic_paket_tambah);
+            ajak.setColorFilter(INK3);
+            ajak.setPadding(dp(9), dp(9), dp(9), dp(9));
+            LinearLayout.LayoutParams alp2 = new LinearLayout.LayoutParams(dp(44), dp(44));
+            alp2.rightMargin = dp(2);
+            ajak.setLayoutParams(alp2);
+            ajak.setContentDescription("Ajak anggota");
+            ajak.setOnClickListener(v -> { Ui.haptic(v); ajakAnggotaGrup(); });
+            kepala.addView(ajak);
+        }
         tombolBisu = new ImageView(this);
         tombolBisu.setImageResource(R.drawable.ic_bisu);
         tombolBisu.setLayoutParams(new LinearLayout.LayoutParams(dp(24), dp(24)));
@@ -201,6 +234,31 @@ public class BridgeRoomActivity extends TabDasar {
         panelLampiran.setVisibility(View.GONE);
         shell.addView(panelLampiran);
 
+        // Keping penjawab grup (paket perbaikan grup, KOREKSI
+        // Master 2026-12-09): hanya ruang grup. Mengetuknya
+        // membuka pemilih penjawab: "Tidak ada · pengumuman"
+        // atau satu anggota yang memikul tugas jawab. Inilah
+        // penunjukan yang dulu tidak ada sama sekali di Mobile
+        // (field floor tidak pernah dikirim), dan label
+        // pengumumannya eksplisit di keping, bukan bawaan diam.
+        if (grup) {
+            LinearLayout barisMode = new LinearLayout(this);
+            barisMode.setOrientation(LinearLayout.HORIZONTAL);
+            barisMode.setBackgroundColor(PANEL);
+            barisMode.setPadding(dp(12), dp(8), dp(12), dp(0));
+            chipPenjawab = new TextView(this);
+            chipPenjawab.setTextSize(12f);
+            chipPenjawab.setTypeface(Fonts.semibold(this));
+            chipPenjawab.setPadding(dp(12), dp(7), dp(12), dp(7));
+            chipPenjawab.setOnClickListener(v -> {
+                Ui.haptic(v);
+                pilihPenjawab();
+            });
+            barisMode.addView(chipPenjawab);
+            shell.addView(barisMode);
+            segarkanChipPenjawab();
+        }
+
         // Composer: attach button + writing column + the
         // Muse-pattern send button, vertically centred.
         komposer = new LinearLayout(this);
@@ -225,7 +283,7 @@ public class BridgeRoomActivity extends TabDasar {
         });
         komposer.addView(tombolKlip);
         tulis = new EditText(this);
-        tulis.setHint(grup ? "Tulis pengumuman ke grup..." : "Tulis pesan...");
+        tulis.setHint(grup ? "Tulis pesan ke grup..." : "Tulis pesan...");
         tulis.setHintTextColor(INK3);
         tulis.setTextColor(INK);
         tulis.setTextSize(14f);
@@ -698,7 +756,7 @@ public class BridgeRoomActivity extends TabDasar {
             it.setType("image/*");
             try { startActivityForResult(it, 8103); }
             catch (Exception e) {
-                android.widget.Toast.makeText(this, "Pemilih berkas tidak tersedia",
+                Bahasa.toast(this, "Pemilih berkas tidak tersedia",
                         android.widget.Toast.LENGTH_SHORT).show();
             }
         });
@@ -863,6 +921,7 @@ public class BridgeRoomActivity extends TabDasar {
     @Override
     protected void onResume() {
         super.onResume();
+        Bahasa.pohon(this, getWindow().getDecorView());
         jalan = true;
         handler.post(putaran);
     }
@@ -906,11 +965,20 @@ public class BridgeRoomActivity extends TabDasar {
 
     private void gambar(JSONObject r) {
         pita.setVisibility(View.GONE);
-        if (grup) gambarTumpukan(r);
+        if (grup) { tangkapAnggota(r); gambarTumpukan(r); }
         JSONArray riw = r.optJSONArray("riwayat");
         int n = riw == null ? 0 : riw.length();
+        // Indikator hanya dari kewajiban jawab aktif di ruang
+        // ini (menjawab_oleh backend). Grup pengumuman tanpa
+        // penjawab statusnya berjalan selamanya tanpa tugas,
+        // jadi status berjalan tidak boleh menyalakan titik
+        // (perbaikan indikator menggantung 2026-12-11).
+        // Server lama tanpa bidang itu: hanya ruang 1:1.
         boolean menjawab = false;
-        if (riw != null && n > 0) {
+        org.json.JSONArray oleh = r.optJSONArray("menjawab_oleh");
+        if (oleh != null) {
+            menjawab = oleh.length() > 0;
+        } else if (!grup && riw != null && n > 0) {
             JSONObject terakhir = riw.optJSONObject(n - 1);
             menjawab = terakhir != null
                     && "master".equals(terakhir.optString("dari"))
@@ -1060,6 +1128,18 @@ public class BridgeRoomActivity extends TabDasar {
                     12f, ProfileStore.AURA[Math.abs(e.optString("dari").hashCode())
                             % ProfileStore.AURA.length], Fonts.semibold(this));
             bungkus.addView(pengirim);
+        }
+        // Label pengumuman (KOREKSI Master 2026-12-09): pesan
+        // tanpa penjawab wajib TERLIHAT keadaannya di ruang,
+        // bukan bawaan diam. Server menandai entri tanpa floor
+        // dengan asal "pengumuman"; label ini menampilkannya.
+        if (grup && "pengumuman".equals(e.optString("asal", ""))) {
+            TextView lbl = tv("PENGUMUMAN", 10.5f, INK3, Fonts.semibold(this));
+            LinearLayout.LayoutParams llp = new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            llp.bottomMargin = dp(3);
+            lbl.setLayoutParams(llp);
+            bungkus.addView(lbl);
         }
         // Paket poles: the message this session sent with files
         // carries their mini cards inside its bubble, above the
@@ -1254,7 +1334,7 @@ public class BridgeRoomActivity extends TabDasar {
         try {
             startActivityForResult(it, 8101);
         } catch (Exception e) {
-            android.widget.Toast.makeText(this, "Pemilih berkas tidak tersedia",
+            Bahasa.toast(this, "Pemilih berkas tidak tersedia",
                     android.widget.Toast.LENGTH_SHORT).show();
         }
     }
@@ -1270,7 +1350,7 @@ public class BridgeRoomActivity extends TabDasar {
         if (it.resolveActivity(getPackageManager()) == null) {
             android.util.Log.e("OsvynKamera",
                     "tidak ada penangan ACTION_IMAGE_CAPTURE di perangkat ini");
-            android.widget.Toast.makeText(this, "Kamera tidak tersedia di perangkat ini",
+            Bahasa.toast(this, "Kamera tidak tersedia di perangkat ini",
                     android.widget.Toast.LENGTH_SHORT).show();
             return;
         }
@@ -1303,7 +1383,7 @@ public class BridgeRoomActivity extends TabDasar {
         } catch (Exception e) {
             android.util.Log.e("OsvynKamera", "buka kamera gagal ("
                     + e.getClass().getName() + "): " + e.getMessage());
-            android.widget.Toast.makeText(this, "Kamera tidak tersedia",
+            Bahasa.toast(this, "Kamera tidak tersedia",
                     android.widget.Toast.LENGTH_SHORT).show();
         }
     }
@@ -1330,7 +1410,7 @@ public class BridgeRoomActivity extends TabDasar {
                 if (bmp == null) throw new Exception("gambar tidak terbaca");
                 simpanFotoProfil(bmp);
             } catch (Exception e) {
-                android.widget.Toast.makeText(this, "Foto gagal dipasang",
+                Bahasa.toast(this, "Foto gagal dipasang",
                         android.widget.Toast.LENGTH_SHORT).show();
             }
             return;
@@ -1352,7 +1432,7 @@ public class BridgeRoomActivity extends TabDasar {
                     if (bmp == null) throw new Exception("gambar tidak terbaca");
                     simpanFotoProfil(bmp);
                 } catch (Exception e) {
-                    android.widget.Toast.makeText(this, "Foto gagal dipasang",
+                    Bahasa.toast(this, "Foto gagal dipasang",
                             android.widget.Toast.LENGTH_SHORT).show();
                 }
             } else if (data != null && data.getExtras() != null
@@ -1360,7 +1440,7 @@ public class BridgeRoomActivity extends TabDasar {
                 try {
                     simpanFotoProfil((android.graphics.Bitmap) data.getExtras().get("data"));
                 } catch (Exception e) {
-                    android.widget.Toast.makeText(this, "Foto gagal dipasang",
+                    Bahasa.toast(this, "Foto gagal dipasang",
                             android.widget.Toast.LENGTH_SHORT).show();
                 }
             }
@@ -1568,6 +1648,580 @@ public class BridgeRoomActivity extends TabDasar {
         }
     }
 
+    // Keping penjawab: label mengikuti mode penunjukan.
+    // PENGUMUMAN tertulis jelas; PERAN menyebut penjawab
+    // perannya; ANGGOTA menyebut nama yang dituju.
+    private void segarkanChipPenjawab() {
+        if (chipPenjawab == null) return;
+        if (modePenjawab == MODE_ANGGOTA && !penjawabId.isEmpty()) {
+            chipPenjawab.setText("Penjawab: " + penjawabNama);
+            chipPenjawab.setTextColor(Color.WHITE);
+            chipPenjawab.setBackground(round(NavBar.AKSEN, 999, 0));
+        } else if (modePenjawab == MODE_PERAN && !peranIds.isEmpty()) {
+            chipPenjawab.setText("Penjawab: peran grup · " + namaPeranRingkas());
+            chipPenjawab.setTextColor(Color.WHITE);
+            chipPenjawab.setBackground(round(NavBar.AKSEN, 999, 0));
+        } else {
+            chipPenjawab.setText("Penjawab: tidak ada · pengumuman");
+            chipPenjawab.setTextColor(INK2);
+            chipPenjawab.setBackground(round(GRAY_BG, 999, 0));
+        }
+    }
+
+    private String namaPeranRingkas() {
+        StringBuilder sb = new StringBuilder();
+        for (int i = 0; i < peranIds.size(); i++) {
+            if (i == 2) {
+                sb.append(" +").append(peranIds.size() - 2);
+                break;
+            }
+            if (i > 0) sb.append(", ");
+            int ix = anggotaIds.indexOf(peranIds.get(i));
+            sb.append(ix >= 0 ? anggotaNama.get(ix) : peranIds.get(i));
+        }
+        return sb.toString();
+    }
+
+    // Daftar anggota + penjawab peran dari muatan percakapan
+    // (sumber yang sama dengan tumpukan avatar header).
+    // Muatan pertama menetapkan bawaan mode ruang; muatan
+    // berikutnya hanya membetulkan keadaan yang tidak sah.
+    private void tangkapAnggota(JSONObject r) {
+        JSONArray ids = r.optJSONArray("anggota");
+        JSONArray namas = r.optJSONArray("anggota_nama");
+        if (ids == null || namas == null) return;
+        anggotaIds.clear();
+        anggotaNama.clear();
+        for (int i = 0; i < ids.length(); i++) {
+            anggotaIds.add(ids.optString(i));
+            anggotaNama.add(namas.optString(i, ids.optString(i)));
+        }
+        peranIds.clear();
+        JSONArray peran = r.optJSONArray("penjawab");
+        if (peran != null) {
+            for (int i = 0; i < peran.length(); i++) peranIds.add(peran.optString(i));
+        }
+        if (!peranDimuat) {
+            peranDimuat = true;
+            modePenjawab = peranIds.isEmpty() ? MODE_PENGUMUMAN : MODE_PERAN;
+        } else {
+            if (modePenjawab == MODE_PERAN && peranIds.isEmpty()) {
+                modePenjawab = MODE_PENGUMUMAN;
+            }
+            if (modePenjawab == MODE_ANGGOTA && !anggotaIds.contains(penjawabId)) {
+                penjawabId = "";
+                penjawabNama = "";
+                modePenjawab = peranIds.isEmpty() ? MODE_PENGUMUMAN : MODE_PERAN;
+            }
+        }
+        segarkanChipPenjawab();
+    }
+
+    // Pemilih penjawab: dialog kartu bahasa rumah (pola
+    // panelDialog MainActivity). Baris peran grup (bila ada),
+    // baris pengumuman, tiap anggota, dan pengatur penjawab
+    // peran di kaki dialog. Pilihan sekarang ditandai.
+    private void pilihPenjawab() {
+        if (anggotaIds.isEmpty()) {
+            Bahasa.toast(this,
+                    "Daftar anggota belum termuat", android.widget.Toast.LENGTH_SHORT).show();
+            return;
+        }
+        android.app.Dialog dlg = new android.app.Dialog(this);
+        LinearLayout kartu = new LinearLayout(this);
+        kartu.setOrientation(LinearLayout.VERTICAL);
+        kartu.setBackground(round(PANEL, 16, 0));
+        kartu.setPadding(dp(20), dp(18), dp(20), dp(14));
+        TextView judul = tv("Penjawab", 16, INK, Fonts.bold(this));
+        kartu.addView(judul);
+        TextView sub = tv("Yang ditugasi wajib menjawab. Anggota lain "
+                + "melihat pesan ini di ruang yang sama tanpa kewajiban.",
+                12.5f, INK2, null);
+        sub.setLineSpacing(0, 1.35f);
+        LinearLayout.LayoutParams slp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        slp.topMargin = dp(6);
+        sub.setLayoutParams(slp);
+        kartu.addView(sub);
+        LinearLayout daftarBaris = new LinearLayout(this);
+        daftarBaris.setOrientation(LinearLayout.VERTICAL);
+        LinearLayout.LayoutParams dlp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        dlp.topMargin = dp(12);
+        daftarBaris.setLayoutParams(dlp);
+        kartu.addView(daftarBaris);
+        if (!peranIds.isEmpty()) {
+            daftarBaris.addView(barisPilihPenjawab(dlg, MODE_PERAN, "",
+                    "Peran grup · " + namaPeranRingkas()));
+        }
+        daftarBaris.addView(barisPilihPenjawab(dlg, MODE_PENGUMUMAN, "",
+                "Tidak ada · pengumuman"));
+        for (int i = 0; i < anggotaIds.size(); i++) {
+            daftarBaris.addView(barisPilihPenjawab(dlg, MODE_ANGGOTA,
+                    anggotaIds.get(i), anggotaNama.get(i)));
+        }
+        TextView atur = tv("Atur penjawab peran…", 13.5f, NavBar.AKSEN, Fonts.semibold(this));
+        atur.setPadding(dp(12), dp(14), dp(12), dp(6));
+        atur.setOnClickListener(v -> {
+            Ui.haptic(v);
+            dlg.dismiss();
+            aturPenjawabPeran();
+        });
+        daftarBaris.addView(atur);
+        dlg.setContentView(kartu);
+        if (dlg.getWindow() != null) {
+            dlg.getWindow().setBackgroundDrawable(
+                    new android.graphics.drawable.ColorDrawable(Color.TRANSPARENT));
+            int w = (int) (getResources().getDisplayMetrics().widthPixels * 0.88f);
+            dlg.getWindow().setLayout(w, ViewGroup.LayoutParams.WRAP_CONTENT);
+        }
+        dlg.show();
+    }
+
+    private View barisPilihPenjawab(android.app.Dialog dlg, int mode, String idP, String label) {
+        boolean terpilih = modePenjawab == mode
+                && (mode != MODE_ANGGOTA || penjawabId.equals(idP));
+        TextView b = tv((terpilih ? "●  " : "○  ") + label, 14.5f,
+                terpilih ? NavBar.AKSEN : INK, Fonts.semibold(this));
+        b.setPadding(dp(12), dp(12), dp(12), dp(12));
+        b.setBackground(round(terpilih ? GRAY_BG : PANEL, 12, 0));
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        lp.topMargin = dp(4);
+        b.setLayoutParams(lp);
+        b.setOnClickListener(v -> {
+            Ui.haptic(v);
+            modePenjawab = mode;
+            penjawabId = mode == MODE_ANGGOTA ? idP : "";
+            penjawabNama = mode == MODE_ANGGOTA ? label : "";
+            segarkanChipPenjawab();
+            dlg.dismiss();
+        });
+        return b;
+    }
+
+    // Pengatur penjawab peran grup: ketuk anggota untuk
+    // memasuk/mengeluarkannya dari peran, Selesai mengirim ke
+    // Hub (POST /v1/groups/penjawab). Inilah penetapan peran
+    // yang membuat kewajiban jawab menempel pada anggota yang
+    // relevan dengan urusan grup.
+    private void aturPenjawabPeran() {
+        if (convId == 0) {
+            Bahasa.toast(this,
+                    "Ruang belum tersimpan di Hub", android.widget.Toast.LENGTH_SHORT).show();
+            return;
+        }
+        final java.util.List<String> pilihan = new java.util.ArrayList<>(peranIds);
+        android.app.Dialog dlg = new android.app.Dialog(this);
+        LinearLayout kartu = new LinearLayout(this);
+        kartu.setOrientation(LinearLayout.VERTICAL);
+        kartu.setBackground(round(PANEL, 16, 0));
+        kartu.setPadding(dp(20), dp(18), dp(20), dp(14));
+        kartu.addView(tv("Penjawab peran grup", 16, INK, Fonts.bold(this)));
+        TextView sub = tv("Anggota berpenanda ● wajib menjawab pesan grup. "
+                + "Yang lain melihat saja.", 12.5f, INK2, null);
+        sub.setLineSpacing(0, 1.35f);
+        LinearLayout.LayoutParams slp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        slp.topMargin = dp(6);
+        sub.setLayoutParams(slp);
+        kartu.addView(sub);
+        LinearLayout daftarBaris = new LinearLayout(this);
+        daftarBaris.setOrientation(LinearLayout.VERTICAL);
+        LinearLayout.LayoutParams dlp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        dlp.topMargin = dp(12);
+        daftarBaris.setLayoutParams(dlp);
+        kartu.addView(daftarBaris);
+        for (int i = 0; i < anggotaIds.size(); i++) {
+            final String idA = anggotaIds.get(i);
+            final String namaA = anggotaNama.get(i);
+            TextView b = tv("", 14.5f, INK, Fonts.semibold(this));
+            Runnable segar = () -> {
+                boolean on = pilihan.contains(idA);
+                b.setText((on ? "●  " : "○  ") + namaA);
+                b.setTextColor(on ? NavBar.AKSEN : INK);
+                b.setBackground(round(on ? GRAY_BG : PANEL, 12, 0));
+            };
+            b.setPadding(dp(12), dp(12), dp(12), dp(12));
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            lp.topMargin = dp(4);
+            b.setLayoutParams(lp);
+            b.setOnClickListener(v -> {
+                Ui.haptic(v);
+                if (pilihan.contains(idA)) pilihan.remove(idA); else pilihan.add(idA);
+                segar.run();
+            });
+            segar.run();
+            daftarBaris.addView(b);
+        }
+        TextView selesai = tv("Selesai", 14.5f, Color.WHITE, Fonts.semibold(this));
+        selesai.setGravity(Gravity.CENTER);
+        selesai.setPadding(dp(12), dp(12), dp(12), dp(12));
+        selesai.setBackground(round(NavBar.AKSEN, 12, 0));
+        LinearLayout.LayoutParams klp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        klp.topMargin = dp(14);
+        selesai.setLayoutParams(klp);
+        selesai.setOnClickListener(v -> {
+            Ui.haptic(v);
+            dlg.dismiss();
+            new Thread(() -> {
+                try {
+                    JSONObject badan = new JSONObject();
+                    badan.put("id", convId);
+                    JSONArray arr = new JSONArray();
+                    for (String p : pilihan) arr.put(p);
+                    badan.put("penjawab", arr);
+                    JSONObject r = JembatanKlien.post(this, "/v1/groups/penjawab", badan);
+                    // Perbaikan penjawab 200 kosong tahap 4:
+                    // keadaan lokal diisi dari daftar yang
+                    // SERVER kembalikan, bukan dari pilihan
+                    // lokal; sukses hanya bila daftar kembali
+                    // sama persis dengan pilihan; selain itu
+                    // toast gagal dengan keadaan sebenarnya
+                    // (pesan error server menyebut id yang
+                    // gugur; ketidakcocokan menyebut daftar
+                    // yang tersimpan di server).
+                    final java.util.List<String> tersimpan =
+                            new java.util.ArrayList<>();
+                    final boolean adaDaftar = r != null && r.has("penjawab");
+                    if (adaDaftar) {
+                        JSONArray arrS = r.optJSONArray("penjawab");
+                        if (arrS != null) {
+                            for (int i = 0; i < arrS.length(); i++) {
+                                tersimpan.add(arrS.optString(i));
+                            }
+                        }
+                    }
+                    final String pesanError = r != null
+                            ? r.optString("error", "") : "";
+                    final boolean samaPersis = adaDaftar
+                            && tersimpan.size() == pilihan.size()
+                            && tersimpan.containsAll(pilihan);
+                    runOnUiThread(() -> {
+                        if (adaDaftar) {
+                            peranIds.clear();
+                            peranIds.addAll(tersimpan);
+                            if (modePenjawab == MODE_PERAN && peranIds.isEmpty()) {
+                                modePenjawab = MODE_PENGUMUMAN;
+                            }
+                            if (modePenjawab == MODE_PENGUMUMAN && !peranIds.isEmpty()) {
+                                modePenjawab = MODE_PERAN;
+                            }
+                            segarkanChipPenjawab();
+                        }
+                        if (samaPersis) {
+                            Bahasa.toast(this,
+                                    "Penjawab peran tersimpan",
+                                    android.widget.Toast.LENGTH_SHORT).show();
+                        } else if (!pesanError.isEmpty()) {
+                            Bahasa.toast(this,
+                                    "Gagal: " + pesanError,
+                                    android.widget.Toast.LENGTH_LONG).show();
+                        } else if (adaDaftar) {
+                            StringBuilder sb = new StringBuilder(
+                                    "Tidak tersimpan. Di server: ");
+                            if (tersimpan.isEmpty()) {
+                                sb.append("kosong");
+                            } else {
+                                for (int i = 0; i < tersimpan.size(); i++) {
+                                    if (i > 0) sb.append(", ");
+                                    int ix = anggotaIds.indexOf(tersimpan.get(i));
+                                    sb.append(ix >= 0
+                                            ? anggotaNama.get(ix)
+                                            : tersimpan.get(i));
+                                }
+                            }
+                            Bahasa.toast(this,
+                                    sb.toString(),
+                                    android.widget.Toast.LENGTH_LONG).show();
+                        } else {
+                            Bahasa.toast(this,
+                                    "Gagal menyimpan penjawab peran",
+                                    android.widget.Toast.LENGTH_SHORT).show();
+                        }
+                    });
+                } catch (Exception ex) {
+                    runOnUiThread(() -> Bahasa.toast(this,
+                            "Gagal menyimpan penjawab peran",
+                            android.widget.Toast.LENGTH_SHORT).show());
+                }
+            }).start();
+        });
+        kartu.addView(selesai);
+        dlg.setContentView(kartu);
+        if (dlg.getWindow() != null) {
+            dlg.getWindow().setBackgroundDrawable(
+                    new android.graphics.drawable.ColorDrawable(Color.TRANSPARENT));
+            int w = (int) (getResources().getDisplayMetrics().widthPixels * 0.88f);
+            dlg.getWindow().setLayout(w, ViewGroup.LayoutParams.WRAP_CONTENT);
+        }
+        dlg.show();
+    }
+
+    // Ajak anggota ke grup yang SUDAH ada (keputusan Master
+    // 2026-12-10, Pilihan B paket grup Mobile): sheet pemilih
+    // satu per satu dengan bentuk yang sama seperti ajak
+    // saat pembuatan (section BANGUN/TIDUR, baris alih
+    // berpenanda terpilih), hanya profil yang BELUM anggota
+    // yang ditawarkan. Kirim ke POST /v1/groups/{id}/anggota.
+    // Sukses hanya dinyatakan bila daftar "ditambah" yang
+    // server kembalikan sama persis dengan pilihan dan
+    // daftar anggota server memuat semua pilihan (disiplin
+    // verifikasi yang sama dengan pengatur penjawab peran);
+    // teks galat server tampil apa adanya.
+    private void ajakAnggotaGrup() {
+        if (convId == 0) {
+            Bahasa.toast(this,
+                    "Ruang belum tersimpan di Hub", android.widget.Toast.LENGTH_SHORT).show();
+            return;
+        }
+        new Thread(() -> {
+            JSONObject pr = JembatanKlien.get(this, "/v1/profiles", 4000, 8000);
+            handler.post(() -> {
+                if (pr == null) {
+                    Bahasa.toast(this,
+                            "Daftar profil tidak terjangkau.",
+                            android.widget.Toast.LENGTH_SHORT).show();
+                    return;
+                }
+                bangunSheetAjak(pr.optJSONArray("profil"));
+            });
+        }).start();
+    }
+
+    private void bangunSheetAjak(JSONArray profil) {
+        // Kandidat: profil registri Hub selain Master dan
+        // selain yang sudah anggota grup ini.
+        final java.util.List<String[]> bangun = new java.util.ArrayList<>();
+        final java.util.List<String[]> tidur = new java.util.ArrayList<>();
+        final java.util.Map<String, String> namaSemua = new java.util.HashMap<>();
+        if (profil != null) {
+            for (int i = 0; i < profil.length(); i++) {
+                JSONObject p = profil.optJSONObject(i);
+                if (p == null) continue;
+                String pid = p.optString("id");
+                if (pid.isEmpty() || "master".equals(pid)) continue;
+                if (anggotaIds.contains(pid)) continue;
+                String pnama = p.optString("nama", pid);
+                namaSemua.put(pid, pnama);
+                String st = p.optString("status", "");
+                boolean bgn = "aktif".equals(st) || "dibuka".equals(st);
+                String chip = "tidur".equals(st) ? "Tidur"
+                        : ("belum".equals(st) ? "Belum dibuka" : "Aktif");
+                (bgn ? bangun : tidur).add(new String[]{pid, pnama, chip});
+            }
+        }
+        if (bangun.isEmpty() && tidur.isEmpty()) {
+            Bahasa.toast(this,
+                    "Semua profil sudah menjadi anggota grup ini.",
+                    android.widget.Toast.LENGTH_SHORT).show();
+            return;
+        }
+        final java.util.LinkedHashSet<String> pilihan = new java.util.LinkedHashSet<>();
+        final boolean[] sedangKirim = { false };
+        android.app.Dialog dlg = new android.app.Dialog(this);
+        LinearLayout kartu = new LinearLayout(this);
+        kartu.setOrientation(LinearLayout.VERTICAL);
+        kartu.setBackground(round(PANEL, 16, 0));
+        kartu.setPadding(dp(20), dp(18), dp(20), dp(14));
+        kartu.addView(tv("Ajak ke grup", 16, INK, Fonts.bold(this)));
+        TextView sub = tv("Pilih profil satu per satu untuk masuk grup ini. "
+                + "Yang terpilih langsung menjadi anggota dan membaca "
+                + "riwayat yang sama.", 12.5f, INK2, null);
+        sub.setLineSpacing(0, 1.35f);
+        LinearLayout.LayoutParams slp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        slp.topMargin = dp(6);
+        sub.setLayoutParams(slp);
+        kartu.addView(sub);
+        android.widget.ScrollView gulirAjak = new android.widget.ScrollView(this);
+        LinearLayout daftarBaris = new LinearLayout(this);
+        daftarBaris.setOrientation(LinearLayout.VERTICAL);
+        gulirAjak.addView(daftarBaris);
+        LinearLayout.LayoutParams dlp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        dlp.topMargin = dp(12);
+        gulirAjak.setLayoutParams(dlp);
+        kartu.addView(gulirAjak);
+        // Tombol komitmen menunjukkan keadaan nonaktifnya
+        // (vonis VD tahap 9): redup dan mati selama pilihan
+        // kosong, aksen penuh begitu ada yang terpilih;
+        // dinilai ulang oleh penyegar tiap baris dan sekali
+        // saat sheet dibangun.
+        TextView tambah = tv("Tambahkan", 14.5f, INK3, Fonts.semibold(this));
+        tambah.setGravity(Gravity.CENTER);
+        tambah.setPadding(dp(12), dp(12), dp(12), dp(12));
+        Runnable segarTombol = () -> {
+            if (sedangKirim[0]) return;
+            boolean siap = !pilihan.isEmpty();
+            tambah.setEnabled(siap);
+            tambah.setTextColor(siap ? Color.WHITE : INK3);
+            tambah.setBackground(round(siap ? NavBar.AKSEN : GRAY_BG, 12, 0));
+        };
+        String[][] labelSection = new String[][]{{"BANGUN"}, {"TIDUR"}};
+        java.util.List<java.util.List<String[]>> perSection =
+                java.util.Arrays.asList(bangun, tidur);
+        for (int s = 0; s < 2; s++) {
+            java.util.List<String[]> isi = perSection.get(s);
+            if (isi.isEmpty()) continue;
+            TextView kepalaSeksi = tv(labelSection[s][0] + " · " + isi.size(),
+                    11, INK2, Fonts.mono(this));
+            kepalaSeksi.setLetterSpacing(0.08f);
+            LinearLayout.LayoutParams kslp = new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            kslp.topMargin = dp(14);
+            kslp.bottomMargin = dp(2);
+            kepalaSeksi.setLayoutParams(kslp);
+            daftarBaris.addView(kepalaSeksi);
+            for (String[] barisData : isi) {
+                final String idA = barisData[0];
+                final String namaA = barisData[1];
+                TextView b = tv("", 14.5f, INK, Fonts.semibold(this));
+                Runnable segar = () -> {
+                    boolean on = pilihan.contains(idA);
+                    b.setText((on ? "●  " : "○  ") + namaA + " · " + barisData[2]);
+                    b.setTextColor(on ? NavBar.AKSEN : INK);
+                    b.setBackground(round(on ? GRAY_BG : PANEL, 12, 0));
+                    segarTombol.run();
+                };
+                b.setPadding(dp(12), dp(12), dp(12), dp(12));
+                LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                        ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+                lp.topMargin = dp(4);
+                b.setLayoutParams(lp);
+                b.setOnClickListener(v -> {
+                    Ui.haptic(v);
+                    if (pilihan.contains(idA)) pilihan.remove(idA); else pilihan.add(idA);
+                    segar.run();
+                });
+                segar.run();
+                daftarBaris.addView(b);
+            }
+        }
+        LinearLayout.LayoutParams klp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        klp.topMargin = dp(14);
+        tambah.setLayoutParams(klp);
+        tambah.setOnClickListener(v -> {
+            Ui.haptic(v);
+            if (sedangKirim[0]) return;
+            if (pilihan.isEmpty()) {
+                Bahasa.toast(this,
+                        "Pilih minimal satu profil dulu.",
+                        android.widget.Toast.LENGTH_SHORT).show();
+                return;
+            }
+            sedangKirim[0] = true;
+            tambah.setText("Menambahkan...");
+            tambah.setEnabled(false);
+            final java.util.List<String> kiriman =
+                    new java.util.ArrayList<>(pilihan);
+            new Thread(() -> {
+                try {
+                    JSONObject badan = new JSONObject();
+                    JSONArray arr = new JSONArray();
+                    for (String p : kiriman) arr.put(p);
+                    badan.put("members", arr);
+                    JSONObject r = JembatanKlien.post(this,
+                            "/v1/groups/" + convId + "/anggota", badan);
+                    final String pesanError = r != null
+                            ? r.optString("error", "") : "";
+                    final java.util.List<String> ditambah =
+                            new java.util.ArrayList<>();
+                    final java.util.List<String> rosterServer =
+                            new java.util.ArrayList<>();
+                    if (r != null) {
+                        JSONArray arrD = r.optJSONArray("ditambah");
+                        if (arrD != null) {
+                            for (int i = 0; i < arrD.length(); i++) {
+                                ditambah.add(arrD.optString(i));
+                            }
+                        }
+                        JSONArray arrA = r.optJSONArray("anggota");
+                        if (arrA != null) {
+                            for (int i = 0; i < arrA.length(); i++) {
+                                rosterServer.add(arrA.optString(i));
+                            }
+                        }
+                    }
+                    final boolean samaPersis = pesanError.isEmpty()
+                            && ditambah.size() == kiriman.size()
+                            && ditambah.containsAll(kiriman)
+                            && rosterServer.containsAll(kiriman);
+                    runOnUiThread(() -> {
+                        if (samaPersis) {
+                            StringBuilder sb = new StringBuilder("Anggota ditambahkan: ");
+                            for (int i = 0; i < kiriman.size(); i++) {
+                                if (i > 0) sb.append(", ");
+                                String nm = namaSemua.get(kiriman.get(i));
+                                sb.append(nm != null ? nm : kiriman.get(i));
+                            }
+                            Bahasa.toast(this, sb.toString(),
+                                    android.widget.Toast.LENGTH_SHORT).show();
+                            dlg.dismiss();
+                            muat();
+                        } else if (!pesanError.isEmpty()) {
+                            Bahasa.toast(this,
+                                    "Gagal: " + pesanError,
+                                    android.widget.Toast.LENGTH_LONG).show();
+                            sedangKirim[0] = false;
+                            tambah.setText("Tambahkan");
+                            segarTombol.run();
+                        } else if (r != null) {
+                            StringBuilder sb = new StringBuilder(
+                                    "Tidak tersimpan. Di server: ");
+                            if (rosterServer.isEmpty()) {
+                                sb.append("kosong");
+                            } else {
+                                for (int i = 0; i < rosterServer.size(); i++) {
+                                    if (i > 0) sb.append(", ");
+                                    int ix = anggotaIds.indexOf(rosterServer.get(i));
+                                    String nm = ix >= 0 ? anggotaNama.get(ix)
+                                            : namaSemua.get(rosterServer.get(i));
+                                    sb.append(nm != null ? nm : rosterServer.get(i));
+                                }
+                            }
+                            Bahasa.toast(this, sb.toString(),
+                                    android.widget.Toast.LENGTH_LONG).show();
+                            sedangKirim[0] = false;
+                            tambah.setText("Tambahkan");
+                            segarTombol.run();
+                        } else {
+                            Bahasa.toast(this,
+                                    "Gagal menambahkan anggota",
+                                    android.widget.Toast.LENGTH_SHORT).show();
+                            sedangKirim[0] = false;
+                            tambah.setText("Tambahkan");
+                            segarTombol.run();
+                        }
+                    });
+                } catch (Exception ex) {
+                    runOnUiThread(() -> {
+                        Bahasa.toast(this,
+                                "Gagal menambahkan anggota",
+                                android.widget.Toast.LENGTH_SHORT).show();
+                        sedangKirim[0] = false;
+                        tambah.setText("Tambahkan");
+                        segarTombol.run();
+                    });
+                }
+            }).start();
+        });
+        kartu.addView(tambah);
+        segarTombol.run();
+        dlg.setContentView(kartu);
+        if (dlg.getWindow() != null) {
+            dlg.getWindow().setBackgroundDrawable(
+                    new android.graphics.drawable.ColorDrawable(Color.TRANSPARENT));
+            int w = (int) (getResources().getDisplayMetrics().widthPixels * 0.88f);
+            dlg.getWindow().setLayout(w, ViewGroup.LayoutParams.WRAP_CONTENT);
+        }
+        dlg.show();
+    }
+
     private void kirimPesan() {
         String teks = tulis.getText().toString().trim();
         if ((teks.isEmpty() && lampiran.isEmpty()) || lawan.isEmpty()) return;
@@ -1590,19 +2244,47 @@ public class BridgeRoomActivity extends TabDasar {
         new Thread(() -> {
             // Files first: they land in the Hub's hp_berkas through
             // the proven phone-file route, then the message posts.
+            // Paket perbaikan grup 2026-12-09: nama TERSIMPAN dari
+            // balasan unggah kini dibaca; berkas pertama yang
+            // terunggah menjadi rujukan "lampiran" pesan. Unggah
+            // yang gagal membatalkan kirim dan mengembalikan
+            // berkas ke tray (tidak ada lagi gelembung terkirim
+            // palsu untuk berkas yang tidak pernah sampai).
             java.util.List<String> namaTerkirim = new java.util.ArrayList<>();
+            String lampiranRef = null;
+            boolean unggahGagal = false;
             for (Lampiran l : berkasKirim) {
                 byte[] data = bacaBerkas(l);
-                if (data == null) continue;
-                JembatanKlien.kirimBerkas(this, l.nama,
+                if (data == null) { unggahGagal = true; break; }
+                String tersimpan = JembatanKlien.kirimBerkas(this, l.nama,
                         android.util.Base64.encodeToString(data, android.util.Base64.NO_WRAP));
+                if (tersimpan == null) { unggahGagal = true; break; }
+                if (lampiranRef == null) lampiranRef = tersimpan;
                 namaTerkirim.add(l.nama);
+            }
+            if (unggahGagal) {
+                handler.post(() -> {
+                    tulis.setText(teksAsli);
+                    lampiran.addAll(berkasKirim);
+                    gambarTray(0);
+                    Bahasa.toast(this,
+                            "Lampiran gagal diunggah, pesan tidak terkirim",
+                            android.widget.Toast.LENGTH_SHORT).show();
+                });
+                return;
             }
             JSONObject badan = new JSONObject();
             try {
                 badan.put("from", "master");
                 badan.put("to", lawan);
                 badan.put("text", teksKirim);
+                if (grup && modePenjawab == MODE_ANGGOTA && !penjawabId.isEmpty()) {
+                    badan.put("floor", penjawabId);
+                }
+                if (grup && modePenjawab == MODE_PENGUMUMAN) {
+                    badan.put("pengumuman", true);
+                }
+                if (lampiranRef != null) badan.put("lampiran", lampiranRef);
             } catch (Exception ignored) {
             }
             JSONObject r = JembatanKlien.post(this, "/v1/messages", badan);
@@ -1611,7 +2293,7 @@ public class BridgeRoomActivity extends TabDasar {
                     tulis.setText(teksAsli);
                     lampiran.addAll(berkasKirim);
                     gambarTray(0);
-                    android.widget.Toast.makeText(this,
+                    Bahasa.toast(this,
                             r == null ? "Bridge tidak terjangkau"
                                     : r.optString("error", "Gagal mengirim"),
                             android.widget.Toast.LENGTH_SHORT).show();

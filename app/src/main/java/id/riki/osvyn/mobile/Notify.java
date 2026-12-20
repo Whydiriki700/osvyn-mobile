@@ -21,6 +21,10 @@ public final class Notify {
     public static final String CH_MESSAGES = "muse_messages";
     public static final String CH_MESSAGES_SILENT = "muse_messages_quiet";
     public static final String CH_WATCHER = "watcher";
+    // Berbayar fitur 4: saluran beda suara per jenis.
+    public static final String CH_BRIDGE = "bridge_balasan";
+    public static final String CH_TIDUR = "profil_tidur";
+    public static final String CH_POOL = "pool_keadaan_sunyi";
     public static final int WATCHER_ID = 9001;
 
     private Notify() {
@@ -64,6 +68,56 @@ public final class Notify {
         watcher.setSound(null, null);
         watcher.enableVibration(false);
         nm.createNotificationChannel(watcher);
+        if (JembatanKlien.suiteJembatan()) {
+            buatSaluran(nm, CH_BRIDGE, "Balasan Bridge",
+                    RingtoneManager.TYPE_NOTIFICATION, NotificationManager.IMPORTANCE_HIGH);
+            buatSaluran(nm, CH_TIDUR, "Profil tidur sendiri",
+                    RingtoneManager.TYPE_ALARM, NotificationManager.IMPORTANCE_DEFAULT);
+            // Keadaan pool sunyi total 1.9.9: channel lama berbunyi
+            // nada dering tiap muncul, dihapus dan dibuat ulang sunyi.
+            nm.deleteNotificationChannel(CH_POOL);
+            NotificationChannel pool = new NotificationChannel(
+                    CH_POOL, "Keadaan Pool", NotificationManager.IMPORTANCE_LOW);
+            pool.setDescription("Keadaan Pool dan Hub, sunyi tanpa suara dan getar");
+            pool.setSound(null, null);
+            pool.enableVibration(false);
+            nm.createNotificationChannel(pool);
+        }
+    }
+
+    private static void buatSaluran(NotificationManager nm, String id,
+                                    String nama, int jenisSuara, int penting) {
+        NotificationChannel ch = new NotificationChannel(id, nama, penting);
+        Uri suara = RingtoneManager.getDefaultUri(jenisSuara);
+        ch.setSound(suara, new AudioAttributes.Builder()
+                .setUsage(AudioAttributes.USAGE_NOTIFICATION)
+                .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                .build());
+        ch.enableVibration(true);
+        nm.createNotificationChannel(ch);
+    }
+
+    public static void postJenis(Context ctx, String saluran, int id,
+                                 String judul, String isi) {
+        if (!JembatanKlien.suiteJembatan()) return;
+        ensureChannels(ctx);
+        NotificationManager nm = (NotificationManager)
+                ctx.getSystemService(Context.NOTIFICATION_SERVICE);
+        if (nm == null) return;
+        Notification.Builder b = Build.VERSION.SDK_INT >= Build.VERSION_CODES.O
+                ? new Notification.Builder(ctx, saluran)
+                : new Notification.Builder(ctx);
+        b.setSmallIcon(android.R.drawable.ic_dialog_info)
+                .setContentTitle(judul).setContentText(isi)
+                .setOnlyAlertOnce(true)
+                .setAutoCancel(true);
+        nm.notify(id, b.build());
+    }
+
+    public static void hapusJenis(Context ctx, int id) {
+        NotificationManager nm = (NotificationManager)
+                ctx.getSystemService(Context.NOTIFICATION_SERVICE);
+        if (nm != null) nm.cancel(id);
     }
 
     public static int notifIdForSlot(int slot) {

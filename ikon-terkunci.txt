@@ -1,0 +1,8 @@
+terkunci_md5 9f5c1c8feab71e8f214ac9a680700125
+mipmap-mdpi/ic_launcher.png 827dffd2cbab5632035a03abd6184bb3
+mipmap-hdpi/ic_launcher.png 5a4676c453d823f7dcc37af7e1162803
+mipmap-xhdpi/ic_launcher.png 2b7747ce48dc6f2026882002405914ff
+mipmap-xxhdpi/ic_launcher.png 069095c522a991375837664d7a4a4553
+mipmap-xxxhdpi/ic_launcher.png 275944a970e8d8b9852920f20f95e4d8
+drawable-nodpi/ic_launcher_art.png 8b43808708fc791478887eee2a86d9f7
+drawable-nodpi/ic_launcher_depan.png a83019b2b18f6adfb4943b46f9389088

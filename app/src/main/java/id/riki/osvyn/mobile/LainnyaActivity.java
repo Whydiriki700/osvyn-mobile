@@ -30,19 +30,30 @@ public class LainnyaActivity extends TabDasar {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         bingkai(NavBar.LAINNYA, "Lainnya");
-        isi.addView(barisMenuSlot("Pool", "Sumber: Vynlight", v -> tampilPool()));
-        isi.addView(barisMenuSlot("Muse Operation", "Berjalan", v -> {
+        isi.addView(barisMenuSlot("Pool", "Sumber: Vynlight", R.drawable.ic_lainnya_pool, v -> tampilPool()));
+        isi.addView(barisMenuSlot("Muse Operation", "Berjalan", R.drawable.ic_lainnya_muse, v -> {
             try {
                 startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(URL_MUSE_OPERATION)));
             } catch (Exception ignored) {
             }
         }));
         isi.addView(barisMenuSlot("Jembatan Perangkat",
-                JembatanKlien.terpasang(this) ? "Tersambung" : "Belum terpasang",
+                JembatanKlien.statusSatu(this),
+                R.drawable.ic_lainnya_jembatan,
                 v -> startActivity(new Intent(this, MainActivity.class))));
         isi.addView(barisMenuSlot("Lisensi",
-                ProfileStore.MAX_PROFILES <= 0 ? "Edisi Master" : "Edisi Pengguna", null));
-        isi.addView(barisMenuSlot("Pengaturan", null,
+                ProfileStore.subjudulLisensi(), R.drawable.ic_lainnya_lisensi,
+                v -> {
+                    try {
+                        startActivity(new Intent(Intent.ACTION_VIEW,
+                                android.net.Uri.parse(ProfileStore.URL_LISENSI_WEB)));
+                    } catch (Exception e) { /* tidak ada peramban: baris tetap penunjuk */ }
+                }));
+        isi.addView(barisMenuSlot("Operator", "Registri Hub", R.drawable.ic_slot_netral,
+                v -> startActivity(new Intent(this, OperatorActivity.class))));
+        isi.addView(barisMenuSlot("Impor profil dari Hub", null, R.drawable.ic_slot_netral,
+                v -> startActivity(new Intent(this, ImporHubActivity.class))));
+        isi.addView(barisMenuSlot("Pengaturan", null, R.drawable.ic_lainnya_pengaturan,
                 v -> startActivity(new Intent(this, PengaturanActivity.class))));
     }
 

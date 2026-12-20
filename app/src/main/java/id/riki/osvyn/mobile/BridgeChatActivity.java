@@ -62,6 +62,7 @@ public class BridgeChatActivity extends TabDasar {
     @Override
     protected void onResume() {
         super.onResume();
+        Bahasa.pohon(this, getWindow().getDecorView());
         jalan = true;
         handler.post(putaran);
     }
@@ -415,8 +416,17 @@ public class BridgeChatActivity extends TabDasar {
         boolean menunggu = false;
         if (cuplikan != null) {
             pratinjau = cuplikan.optString("teks", "");
-            menunggu = "master".equals(cuplikan.optString("dari"))
-                    && "berjalan".equals(c.optString("status"));
+            // Hanya kewajiban jawab aktif ruang ini; grup
+            // pengumuman tanpa penjawab tidak menunggu siapa
+            // pun walau statusnya berjalan (2026-12-11).
+            org.json.JSONArray oleh = c.optJSONArray("menjawab_oleh");
+            if (oleh != null) {
+                menunggu = oleh.length() > 0;
+            } else {
+                menunggu = !grup
+                        && "master".equals(cuplikan.optString("dari"))
+                        && "berjalan".equals(c.optString("status"));
+            }
         }
         if (menunggu) pratinjau = nama + " sedang menjawab...";
         else if (BridgeState.bisuPercakapan(this, id)) pratinjau = "Dibisukan";
@@ -493,54 +503,261 @@ public class BridgeChatActivity extends TabDasar {
         return row;
     }
 
+    /** Pemilih "Chat dengan profil" (revisi paket preview
+     *  Mobile, ACC Master 2026-12-09; arah VD + audit FE):
+     *  sheet bawah berbahasa sheet buat grup (tanah sheetBg,
+     *  radius atas 32, pegangan, jendela 85 persen), kepala +
+     *  hitungan mono, kolom cari keluarga search rumah,
+     *  daftar berkelompok BANGUN lalu TIDUR dengan avatar
+     *  44dp (foto petaFoto atau inisial oval AURA), titik +
+     *  kata status, baris tidur berkekuatan penuh dan tetap
+     *  bisa diketuk. Data tetap dibaca segar saat dibuka
+     *  (perilaku lama) dan kontrak klik dipertahankan
+     *  persis: dismiss lalu BridgeRoomActivity conv=0. */
     private void pilihProfil() {
         new Thread(() -> {
             JSONObject r = JembatanKlien.get(this, "/v1/profiles", 4000, 8000);
             handler.post(() -> {
-                if (r == null) {
+                if (r == null || r.optJSONArray("profil") == null) {
                     statusTv.setText("Daftar profil tidak terjangkau.");
                     return;
                 }
-                JSONArray arr = r.optJSONArray("profil");
-                android.app.Dialog dlg = new android.app.Dialog(this);
-                LinearLayout card = new LinearLayout(this);
-                card.setOrientation(LinearLayout.VERTICAL);
-                card.setBackground(round(PANEL, 16, 0));
-                card.setPadding(dp(20), dp(16), dp(20), dp(14));
-                card.addView(tv("Chat dengan profil", 16, INK, Fonts.semibold(this)));
-                if (arr != null) {
-                    for (int i = 0; i < arr.length(); i++) {
-                        JSONObject p = arr.optJSONObject(i);
-                        if (p == null) continue;
-                        String pid = p.optString("id");
-                        String pnama = p.optString("nama", pid);
-                        if ("master".equals(pid)) continue;
-                        TextView t = tv(pnama + "  ·  " + p.optString("status", ""),
-                                15, INK, Fonts.regular(this));
-                        t.setPadding(dp(4), dp(13), dp(4), dp(13));
-                        t.setOnClickListener(v -> {
-                            dlg.dismiss();
-                            Intent in = new Intent(this, BridgeRoomActivity.class);
-                            in.putExtra("conv", 0);
-                            in.putExtra("nama", pnama);
-                            in.putExtra("lawan", pid);
-                            in.putExtra("grup", false);
-                            startActivity(in);
-                        });
-                        card.addView(t);
-                    }
+                final JSONArray arr = r.optJSONArray("profil");
+                final java.util.Map<String, android.graphics.Bitmap> foto = petaFoto(arr);
+                int total = 0;
+                for (int i = 0; i < arr.length(); i++) {
+                    JSONObject p = arr.optJSONObject(i);
+                    if (p == null) continue;
+                    String pid = p.optString("id");
+                    if (!"master".equals(pid) && !pid.isEmpty()) total++;
                 }
-                dlg.setContentView(card);
+                final int totalProfil = total;
+                android.app.Dialog dlg = new android.app.Dialog(this);
+                LinearLayout kartu = new LinearLayout(this);
+                kartu.setOrientation(LinearLayout.VERTICAL);
+                GradientDrawable latar = new GradientDrawable();
+                latar.setColor(palet.sheetBg);
+                latar.setCornerRadii(new float[]{dp(32), dp(32), dp(32), dp(32), 0, 0, 0, 0});
+                kartu.setBackground(latar);
+                kartu.setPadding(dp(20), dp(10), dp(20), dp(18));
+                LinearLayout pegangan = new LinearLayout(this);
+                pegangan.setGravity(Gravity.CENTER);
+                View peg = new View(this);
+                GradientDrawable pegLatar = new GradientDrawable();
+                pegLatar.setColor(INK3);
+                pegLatar.setCornerRadius(dp(3));
+                peg.setBackground(pegLatar);
+                peg.setLayoutParams(new LinearLayout.LayoutParams(dp(40), dp(5)));
+                pegangan.addView(peg);
+                pegangan.setPadding(0, dp(2), 0, dp(10));
+                kartu.addView(pegangan);
+
+                LinearLayout kepala = new LinearLayout(this);
+                kepala.setOrientation(LinearLayout.HORIZONTAL);
+                kepala.setGravity(Gravity.CENTER_VERTICAL);
+                TextView judul = tv("Chat dengan profil", 17, INK, Fonts.semibold(this));
+                judul.setLayoutParams(new LinearLayout.LayoutParams(
+                        0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+                kepala.addView(judul);
+                android.widget.ImageView tutup = new android.widget.ImageView(this);
+                tutup.setImageResource(R.drawable.ic_paket_tambah);
+                tutup.setRotation(45);
+                tutup.setColorFilter(INK2);
+                tutup.setBackground(round(GRAY_BG, dp(10), 0));
+                tutup.setPadding(dp(7), dp(7), dp(7), dp(7));
+                tutup.setLayoutParams(new LinearLayout.LayoutParams(dp(32), dp(32)));
+                tutup.setOnClickListener(v -> dlg.dismiss());
+                kepala.addView(tutup);
+                kartu.addView(kepala);
+
+                final TextView hitung = tv(totalProfil + " PROFIL", 11, INK2, Fonts.mono(this));
+                hitung.setLetterSpacing(0.08f);
+                LinearLayout.LayoutParams hlp = new LinearLayout.LayoutParams(
+                        ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+                hlp.topMargin = dp(14);
+                hlp.bottomMargin = dp(4);
+                hitung.setLayoutParams(hlp);
+                kartu.addView(hitung);
+
+                android.widget.FrameLayout bungkusCari = new android.widget.FrameLayout(this);
+                final android.widget.EditText cari = new android.widget.EditText(this);
+                cari.setHint("Cari profil...");
+                cari.setSingleLine(true);
+                cari.setTextColor(INK);
+                cari.setHintTextColor(INK3);
+                cari.setTextSize(14);
+                cari.setTypeface(Fonts.regular(this));
+                cari.setBackground(round(GRAY_BG, 14, 0));
+                cari.setPadding(dp(38), dp(10), dp(38), dp(10));
+                bungkusCari.addView(cari, new android.widget.FrameLayout.LayoutParams(
+                        ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+                android.widget.ImageView ikonCari = new android.widget.ImageView(this);
+                ikonCari.setImageResource(R.drawable.ic_paket_cari);
+                ikonCari.setColorFilter(INK3);
+                android.widget.FrameLayout.LayoutParams iclp = new android.widget.FrameLayout.LayoutParams(dp(18), dp(18));
+                iclp.gravity = Gravity.LEFT | Gravity.CENTER_VERTICAL;
+                iclp.leftMargin = dp(12);
+                ikonCari.setLayoutParams(iclp);
+                bungkusCari.addView(ikonCari);
+                final TextView hapus = tv("×", 17, INK2, null);
+                hapus.setGravity(Gravity.CENTER);
+                android.widget.FrameLayout.LayoutParams hplp = new android.widget.FrameLayout.LayoutParams(dp(32), dp(32));
+                hplp.gravity = Gravity.RIGHT | Gravity.CENTER_VERTICAL;
+                hplp.rightMargin = dp(4);
+                hapus.setLayoutParams(hplp);
+                hapus.setVisibility(View.GONE);
+                hapus.setOnClickListener(v -> { Ui.haptic(v); cari.setText(""); });
+                bungkusCari.addView(hapus);
+                kartu.addView(bungkusCari);
+
+                android.widget.ScrollView gulir = new android.widget.ScrollView(this);
+                final LinearLayout daftar = new LinearLayout(this);
+                daftar.setOrientation(LinearLayout.VERTICAL);
+                gulir.addView(daftar);
+                gulir.setLayoutParams(new LinearLayout.LayoutParams(
+                        ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
+                kartu.addView(gulir);
+
+                final Runnable[] segarRef = new Runnable[1];
+                segarRef[0] = () -> {
+                    String q = cari.getText().toString().trim()
+                            .toLowerCase(java.util.Locale.ROOT);
+                    hapus.setVisibility(q.isEmpty() ? View.GONE : View.VISIBLE);
+                    daftar.removeAllViews();
+                    String[] labelSection = { "BANGUN", "TIDUR" };
+                    int tampil = 0;
+                    for (int s = 0; s < 2; s++) {
+                        java.util.List<JSONObject> isi = new java.util.ArrayList<>();
+                        for (int i = 0; i < arr.length(); i++) {
+                            JSONObject p = arr.optJSONObject(i);
+                            if (p == null) continue;
+                            String pid = p.optString("id");
+                            if ("master".equals(pid) || pid.isEmpty()) continue;
+                            String st = p.optString("status", "");
+                            boolean bangun = "aktif".equals(st) || "dibuka".equals(st);
+                            if ((s == 0) != bangun) continue;
+                            String pnama = p.optString("nama", pid);
+                            if (!q.isEmpty() && !pnama.toLowerCase(java.util.Locale.ROOT).contains(q)) continue;
+                            isi.add(p);
+                        }
+                        if (isi.isEmpty()) continue;
+                        daftar.addView(kepalaSectionTeks(labelSection[s] + " · " + isi.size()));
+                        for (JSONObject p : isi) {
+                            daftar.addView(barisPemilihProfil(p, foto, dlg));
+                            tampil++;
+                        }
+                    }
+                    if (tampil == 0) {
+                        TextView kosong = tv("Tidak ada profil bernama itu", 13, INK2, null);
+                        kosong.setGravity(Gravity.CENTER);
+                        kosong.setPadding(0, dp(22), 0, dp(22));
+                        kosong.setOnClickListener(v -> cari.setText(""));
+                        daftar.addView(kosong);
+                    }
+                    hitung.setText(q.isEmpty()
+                            ? totalProfil + " PROFIL"
+                            : tampil + " DARI " + totalProfil + " PROFIL");
+                };
+                cari.addTextChangedListener(new android.text.TextWatcher() {
+                    public void beforeTextChanged(CharSequence s, int a, int b, int c) {}
+                    public void onTextChanged(CharSequence s, int a, int b, int c) { segarRef[0].run(); }
+                    public void afterTextChanged(android.text.Editable s) {}
+                });
+                segarRef[0].run();
+                dlg.setContentView(kartu);
                 if (dlg.getWindow() != null) {
                     dlg.getWindow().setBackgroundDrawable(
                             new android.graphics.drawable.ColorDrawable(Color.TRANSPARENT));
-                    dlg.getWindow().setLayout(ViewGroup.LayoutParams.MATCH_PARENT,
-                            ViewGroup.LayoutParams.WRAP_CONTENT);
+                    int tinggi = (int) (getResources().getDisplayMetrics().heightPixels * 0.85);
+                    dlg.getWindow().setLayout(ViewGroup.LayoutParams.MATCH_PARENT, tinggi);
                     dlg.getWindow().setGravity(Gravity.BOTTOM);
+                    dlg.getWindow().setSoftInputMode(
+                            android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
                 }
                 dlg.show();
             });
         }).start();
+    }
+
+    /** Satu baris pemilih profil (bahasa baris percakapan):
+     *  kartu PANEL Ui.press, avatar 44dp, nama semibold 16,
+     *  titik + kata status; klik mempertahankan kontrak lama
+     *  pemilih (dismiss, lalu ruang chat conv=0). */
+    private View barisPemilihProfil(JSONObject p, java.util.Map<String, android.graphics.Bitmap> foto,
+                                    android.app.Dialog dlg) {
+        final String pid = p.optString("id");
+        final String pnama = p.optString("nama", pid);
+        String st = p.optString("status", "");
+        boolean bangun = "aktif".equals(st) || "dibuka".equals(st);
+        LinearLayout row = new LinearLayout(this);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        row.setBackground(Ui.press(PANEL, TEKAN, dp(14), GARIS));
+        row.setPadding(dp(12), dp(10), dp(12), dp(10));
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        lp.topMargin = dp(8);
+        row.setLayoutParams(lp);
+        android.graphics.Bitmap f = foto.get(pid);
+        if (f != null) {
+            android.widget.ImageView fiv = new android.widget.ImageView(this);
+            fiv.setImageBitmap(f);
+            fiv.setLayoutParams(new LinearLayout.LayoutParams(dp(44), dp(44)));
+            row.addView(fiv);
+        } else {
+            TextView av = new TextView(this);
+            av.setText(pnama.trim().isEmpty() ? "?" : pnama.trim().substring(0, 1).toUpperCase());
+            av.setTextColor(Color.WHITE);
+            av.setTextSize(15);
+            av.setTypeface(Fonts.semibold(this));
+            av.setGravity(Gravity.CENTER);
+            GradientDrawable ac = new GradientDrawable();
+            ac.setShape(GradientDrawable.OVAL);
+            ac.setColor(ProfileStore.AURA[Math.abs(pnama.hashCode()) % ProfileStore.AURA.length]);
+            av.setBackground(ac);
+            av.setLayoutParams(new LinearLayout.LayoutParams(dp(44), dp(44)));
+            row.addView(av);
+        }
+        LinearLayout ident = new LinearLayout(this);
+        ident.setOrientation(LinearLayout.VERTICAL);
+        ident.setPadding(dp(12), 0, dp(4), 0);
+        ident.setLayoutParams(new LinearLayout.LayoutParams(
+                0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        TextView nm = tv(pnama, 16, INK, Fonts.semibold(this));
+        nm.setMaxLines(1);
+        nm.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        ident.addView(nm);
+        LinearLayout barisStatus = new LinearLayout(this);
+        barisStatus.setOrientation(LinearLayout.HORIZONTAL);
+        barisStatus.setGravity(Gravity.CENTER_VERTICAL);
+        LinearLayout.LayoutParams bslp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        bslp.topMargin = dp(3);
+        barisStatus.setLayoutParams(bslp);
+        View titik = new View(this);
+        GradientDrawable tl = new GradientDrawable();
+        tl.setShape(GradientDrawable.OVAL);
+        tl.setColor(bangun ? palet.green : INK3);
+        titik.setBackground(tl);
+        titik.setLayoutParams(new LinearLayout.LayoutParams(dp(8), dp(8)));
+        barisStatus.addView(titik);
+        TextView kata = tv(bangun ? "Bangun" : ("belum".equals(st) ? "Belum dibuka" : "Tidur"),
+                12, INK2, null);
+        kata.setPadding(dp(7), 0, 0, 0);
+        barisStatus.addView(kata);
+        ident.addView(barisStatus);
+        row.addView(ident);
+        row.setOnClickListener(v -> {
+            Ui.haptic(v);
+            dlg.dismiss();
+            Intent in = new Intent(this, BridgeRoomActivity.class);
+            in.putExtra("conv", 0);
+            in.putExtra("nama", pnama);
+            in.putExtra("lawan", pid);
+            in.putExtra("grup", false);
+            startActivity(in);
+        });
+        return row;
     }
 
     // ================= Paket grup 1.4: sheet buat grup =================

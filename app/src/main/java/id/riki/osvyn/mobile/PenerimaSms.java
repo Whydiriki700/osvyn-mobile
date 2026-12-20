@@ -18,7 +18,7 @@ public class PenerimaSms extends BroadcastReceiver {
     @Override
     public void onReceive(Context context, Intent intent) {
         if (!Telephony.Sms.Intents.SMS_RECEIVED_ACTION.equals(intent.getAction())) return;
-        if (!JembatanKlien.edisiMaster() || !JembatanKlien.terpasang(context)) return;
+        if (!JembatanKlien.suiteJembatan() || !JembatanKlien.terpasang(context)) return;
         try {
             SmsMessage[] pesan = Telephony.Sms.Intents.getMessagesFromIntent(intent);
             for (SmsMessage m : pesan) {

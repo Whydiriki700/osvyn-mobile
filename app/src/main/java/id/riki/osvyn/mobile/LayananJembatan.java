@@ -9,6 +9,8 @@ import android.content.ClipboardManager;
 import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
+import android.location.Location;
+import android.location.LocationManager;
 import android.net.Uri;
 import android.os.BatteryManager;
 import android.os.Build;
@@ -27,8 +29,12 @@ import java.util.concurrent.TimeUnit;
  * Layanan latar jembatan HP (0.7.24, butir 13): foreground
  * service dengan notifikasi menetap yang JUJUR terlihat di
  * bilah notifikasi Android selama jembatan hidup, sesuai
- * syarat daftar kerja. Menyangkal perintah dari Hub lewat
- * denyut berkala, mengeksekusi lima teknologi pembeda
+ * syarat daftar kerja. Paired device tahap 4: perintah Hub
+ * tiba sebagai dorongan saluran WebSocket persisten
+ * /v1/hp/ws (SaluranHp), bukan denyut/ambil berkala 15 detik.
+ * Jalur HTTP lama hanya cadangan satu putaran bila saluran
+ * gagal tersambung tiga kali berturut (Hub lama tanpa
+ * endpoint saluran). Mengeksekusi lima teknologi pembeda
  * (notifikasi dua arah berjalan lewat PendengarNotifikasi,
  * mata agen lewat aktivitas foto/layar, makro urutan
  * perintah, papan klip + berkas, SMS daftar putih lewat
@@ -40,10 +46,10 @@ public class LayananJembatan extends Service {
     private static final String SALURAN = "jembatan_hp";
     private static final int ID_NOTIF = 77;
     private volatile boolean jalan = false;
-    private Thread utas;
+    private volatile int gagalSambung = 0;
 
     public static void mulai(Context ctx) {
-        if (!JembatanKlien.edisiMaster()) return;
+        if (!JembatanKlien.suiteJembatan()) return;
         Intent i = new Intent(ctx, LayananJembatan.class);
         if (Build.VERSION.SDK_INT >= 26) ctx.startForegroundService(i);
         else ctx.startService(i);
@@ -82,28 +88,23 @@ public class LayananJembatan extends Service {
 
     @Override
     public int onStartCommand(Intent intent, int flags, int startId) {
-        if (!JembatanKlien.edisiMaster() || !JembatanKlien.terpasang(this)) {
+        if (!JembatanKlien.suiteJembatan() || !JembatanKlien.terpasang(this)) {
             stopSelf();
             return START_NOT_STICKY;
         }
-        startForeground(ID_NOTIF, notif("Terhubung ke Hub. Perintah dari Hub diterima di sini."));
+        startForeground(ID_NOTIF, notif("Menyambung ke Hub lewat saluran persisten."));
         JembatanKlien.pref(this).edit().putBoolean("layanan_jalan", true).apply();
         if (!jalan) {
             jalan = true;
-            utas = new Thread(this::putaran, "jembatan-hp");
-            utas.setDaemon(true);
-            utas.start();
+            SaluranHp.mulai(this, pendengarSaluran);
         }
-        // 1.8.0: incoming Bridge messages ring from here (see
-        // BridgePoller); it polls only while this service lives.
-        BridgePoller.mulai(this);
         return START_STICKY;
     }
 
     @Override
     public void onDestroy() {
         jalan = false;
-        BridgePoller.berhenti();
+        SaluranHp.berhenti();
         JembatanKlien.pref(this).edit().putBoolean("layanan_jalan", false).apply();
         super.onDestroy();
     }
@@ -127,37 +128,92 @@ public class LayananJembatan extends Service {
         return -1;
     }
 
-    private void putaran() {
-        while (jalan) {
+    // Pendengar saluran persisten (tahap 4): perintah dan
+    // keadaan didorong Hub, bingkai bridge memicu semak
+    // percakapan sekali. Tidak ada putaran berkala di sini.
+    private final SaluranHp.Pendengar pendengarSaluran = new SaluranHp.Pendengar() {
+        @Override
+        public void perintah(JSONObject muatan) {
+            jalankan(muatan);
+        }
+
+        @Override
+        public void keadaan(JSONObject muatan) {
             try {
-                JSONObject d = JembatanKlien.denyut(this, baterai());
-                if (d != null) {
-                    boolean mati = d.optBoolean("mati", false);
-                    JSONArray diputus = d.optJSONArray("persetujuan_diputus");
-                    if (diputus != null) {
-                        for (int i = 0; i < diputus.length(); i++) {
-                            JembatanKlien.akuiPersetujuan(this, diputus.getJSONObject(i).optLong("id"));
-                        }
+                JSONArray diputus = muatan.optJSONArray("persetujuan_diputus");
+                if (diputus != null) {
+                    for (int i = 0; i < diputus.length(); i++) {
+                        JembatanKlien.akuiPersetujuan(LayananJembatan.this,
+                                diputus.getJSONObject(i).optLong("id"));
                     }
-                    if (mati) {
-                        NotificationManager nm = (NotificationManager) getSystemService(NOTIFICATION_SERVICE);
-                        if (nm != null) nm.notify(ID_NOTIF, notif("Dimatikan dari Hub (saklar mati total). Tidak ada perintah yang dijalankan."));
-                    } else {
-                        JSONArray perintah = JembatanKlien.ambilPerintah(this);
-                        if (perintah != null) {
-                            for (int i = 0; i < perintah.length(); i++) {
-                                jalankan(perintah.getJSONObject(i));
-                            }
-                        }
-                    }
+                }
+                if (muatan.optBoolean("mati", false)) {
+                    NotificationManager nm = (NotificationManager)
+                            getSystemService(NOTIFICATION_SERVICE);
+                    if (nm != null) nm.notify(ID_NOTIF, notif(
+                            "Dimatikan dari Hub (saklar mati total). Tidak ada perintah yang dijalankan."));
                 }
             } catch (Exception ignored) {
             }
-            try {
-                Thread.sleep(15000);
-            } catch (InterruptedException e) {
+        }
+
+        @Override
+        public void bridge(JSONObject muatan) {
+            // Identitas perubahan ruang saja; isi ditarik
+            // semak sekali ini, bukan polling berkala.
+            BridgePoller.semakSekarang(LayananJembatan.this);
+        }
+
+        @Override
+        public void tersambung() {
+            gagalSambung = 0;
+            NotificationManager nm = (NotificationManager)
+                    getSystemService(NOTIFICATION_SERVICE);
+            if (nm != null) nm.notify(ID_NOTIF, notif(
+                    "Terhubung ke Hub lewat saluran persisten. Perintah diterima seketika."));
+            // Benih + kejar ketinggalan percakapan sekali.
+            BridgePoller.semakSekarang(LayananJembatan.this);
+        }
+
+        @Override
+        public void terputus(boolean ditolak) {
+            NotificationManager nm = (NotificationManager)
+                    getSystemService(NOTIFICATION_SERVICE);
+            if (ditolak) {
+                if (nm != null) nm.notify(ID_NOTIF, notif(
+                        "Terputus dari Hub: perangkat dicabut atau token tidak dikenal. Pasangkan ulang dari Hub."));
                 return;
             }
+            if (nm != null) nm.notify(ID_NOTIF, notif(
+                    "Saluran ke Hub terputus, menyambung ulang."));
+            // Cadangan Hub lama: tiga kegagalan sambung
+            // berturut menjalankan SATU putaran denyut+ambil
+            // HTTP lama, lalu saluran dicoba lagi oleh
+            // sambung ulang SaluranHp. Saat saluran hidup,
+            // tidak ada polling sama sekali.
+            if (++gagalSambung >= 3) {
+                gagalSambung = 0;
+                Thread t = new Thread(LayananJembatan.this::putaranCadangan,
+                        "jembatan-cadangan");
+                t.setDaemon(true);
+                t.start();
+            }
+        }
+    };
+
+    /** Satu putaran jalur lama (denyut + ambil), hanya sebagai
+     *  cadangan saat saluran persisten tidak bisa tersambung. */
+    private void putaranCadangan() {
+        try {
+            JSONObject d = JembatanKlien.denyut(this, baterai());
+            if (d == null || d.optBoolean("mati", false)) return;
+            JSONArray perintah = JembatanKlien.ambilPerintah(this);
+            if (perintah != null) {
+                for (int i = 0; i < perintah.length(); i++) {
+                    jalankan(perintah.getJSONObject(i));
+                }
+            }
+        } catch (Exception ignored) {
         }
     }
 
@@ -216,6 +272,45 @@ public class LayananJembatan extends Service {
                     i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
                     startActivity(i);
                     break; // hasil dilaporkan aktivitas layar
+                }
+                case "lokasi": {
+                    // Paired device tahap 5: lokasi hanya bila izin
+                    // Android diberikan; tanpa izin gagal jujur,
+                    // tidak mengarang koordinat.
+                    if (checkSelfPermission(android.Manifest.permission.ACCESS_COARSE_LOCATION)
+                            != android.content.pm.PackageManager.PERMISSION_GRANTED
+                        && checkSelfPermission(android.Manifest.permission.ACCESS_FINE_LOCATION)
+                            != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+                        JembatanKlien.hasil(this, id, false,
+                            "izin lokasi Android belum diberikan");
+                        break;
+                    }
+                    LocationManager lm = (LocationManager)
+                        getSystemService(LOCATION_SERVICE);
+                    Location terbaik = null;
+                    if (lm != null) {
+                        for (String penyedia : lm.getProviders(true)) {
+                            try {
+                                Location l = lm.getLastKnownLocation(penyedia);
+                                if (l != null && (terbaik == null
+                                        || l.getTime() > terbaik.getTime())) {
+                                    terbaik = l;
+                                }
+                            } catch (SecurityException ignored) {
+                            }
+                        }
+                    }
+                    if (terbaik == null) {
+                        JembatanKlien.hasil(this, id, false,
+                            "lokasi terakhir tidak tersedia");
+                    } else {
+                        JembatanKlien.hasil(this, id, true,
+                            "lokasi " + terbaik.getLatitude() + ","
+                            + terbaik.getLongitude()
+                            + " akurasi " + Math.round(terbaik.getAccuracy())
+                            + "m waktu " + terbaik.getTime());
+                    }
+                    break;
                 }
                 case "makro": {
                     JSONArray langkah = payload.optJSONArray("langkah");
