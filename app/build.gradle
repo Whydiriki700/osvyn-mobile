@@ -10,8 +10,8 @@ android {
         applicationId 'id.riki.osvyn.mobile'
         minSdk 28
         targetSdk 36
-        versionCode 11
-        versionName '1.4.3'
+        versionCode 53
+        versionName '1.9.16'
     }
 
     buildTypes {
